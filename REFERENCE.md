@@ -6247,3 +6247,13 @@ Dependabot alerts, several critical). Everything below was verified, not assumed
 ### How to verify
 A POST with a foreign `Origin` header and a valid session cookie returns 403;
 `curl -i localhost:5000/logout` returns 405; signing out from the sidebar still works.
+
+---
+
+## v1.12.4 — dependency bumps only
+
+click 8.5.1, idna 3.22, docker/login-action 4.8.0 (the three Dependabot PRs opened
+after v1.12.3 was cut). No code changes. If Dependabot PRs pile up again, the pattern
+that worked for v1.12.3 was to cherry-pick each PR's single commit onto `dev`, hand-apply
+any that conflict (they conflict when `main` and `dev` pins sit on adjacent lines), run the
+suite, and close the originals as superseded.
