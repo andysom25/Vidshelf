@@ -603,6 +603,11 @@ button.btn-logout { cursor: pointer; font-family: inherit; }
     border: 1px solid rgba(40, 167, 69, 0.3);
     color: #7ddf90;
 }
+.toast.info {
+    background: #1a2a3a;
+    border: 1px solid rgba(23, 162, 184, 0.3);
+    color: #8dd7e5;
+}
 .toast.error {
     background: #3a1a1a;
     border: 1px solid rgba(220, 53, 69, 0.3);

@@ -380,8 +380,31 @@ Two behaviours that surprise people if they don't know them:
 | Mode | Behavior |
 |------|----------|
 | `manual` | User clicks individual Download buttons |
-| `new` | "Download All" skips already-downloaded videos |
-| `all` | "Download All" downloads up to 20 videos regardless of history |
+| `new` | "Download All" skips videos you already have |
+| `all` | "Download All" downloads up to 20 videos regardless of history (but never one that is already queued or downloading) |
+
+### Duplicate protection
+
+Vidshelf will not fetch the same video twice. Before anything is queued it checks,
+in this order:
+
+1. **Already queued or downloading** — refused, always. Two copies of one file can
+   only collide, so this can't be overridden.
+2. **Already downloaded under *any* channel or artist** — a YouTube video id is
+   globally unique, so a video you filed under a music-video artist is not fetched
+   again because a channel also uploaded it.
+3. **Already in your library** — a file named `...-<video id>.mp4` in any media
+   folder counts, even if the download history was lost or cleared.
+
+This applies to the per-video Download button, music-video downloads, Download All,
+Retry, and the channel monitor. The monitor's "New Available" count excludes
+duplicates too. If you click Download on something you already have, Vidshelf says
+so and offers **Download it again anyway** (useful for a video retention pruned, or a
+corrupt file). Retention deliberately keeps download history, so "already downloaded"
+can mean the file has since been pruned.
+
+The library check reads the last library scan rather than walking your NAS, so right
+after a restart it falls back to download history alone until the first scan completes.
 
 ---
 
@@ -445,12 +468,12 @@ Three things worth knowing:
 | `/api/channels/remove` | POST | Remove a channel |
 | `/api/channels/mode` | POST | Update download mode (manual/new/all) |
 | `/api/channels/download-all` | POST | Bulk download all/new videos |
-| `/api/download` | POST | `{video_id, channel_url}` — Start a channel-video download |
+| `/api/download` | POST | `{video_id, channel_url, force?}` — Start a channel-video download. `409` with `duplicate: true` if the video is already queued, downloaded or in the library; `force` re-downloads one you already have (never one in progress) |
 | `/api/downloads/progress` | GET | Real-time download/conversion status |
 | `/api/downloads/verify` | POST | Verify downloaded files exist at their final destination |
 | `/api/downloads/clear` | POST | Clear download history |
 | `/api/downloads/<id>/cancel` | POST | Cancel a queued or running download |
-| `/api/downloads/<id>/retry` | POST | Re-queue a failed or cancelled download |
+| `/api/downloads/<id>/retry` | POST | Re-queue a failed or cancelled download (`409` if the video has since been downloaded or is running) |
 | `/api/channels/quality` | POST | `{url, max_height}` — cap a channel's resolution (0 clears) |
 
 </details>
@@ -461,7 +484,7 @@ Three things worth knowing:
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/music-videos/search` | POST | `{artist, page}` — Paginated, ranked music video search |
-| `/api/music-videos/download` | POST | `{video_id, title, artist}` — Download a music video |
+| `/api/music-videos/download` | POST | `{video_id, title, artist, force?}` — Download a music video (same `409` duplicate answer as `/api/download`) |
 | `/api/music-video-path` | GET/POST | Get/set the music video Plex path |
 | `/api/artists` / `/api/artists/summary` / `/api/artists/videos` | GET | List tracked artists and their downloaded videos |
 

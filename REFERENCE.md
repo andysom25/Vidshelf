@@ -6257,3 +6257,57 @@ after v1.12.3 was cut). No code changes. If Dependabot PRs pile up again, the pa
 that worked for v1.12.3 was to cherry-pick each PR's single commit onto `dev`, hand-apply
 any that conflict (they conflict when `main` and `dev` pins sit on adjacent lines), run the
 suite, and close the originals as superseded.
+
+
+---
+
+## v1.13.0 — one duplicate check for every download path
+
+**Symptom:** the same video downloaded more than once.
+
+**Why (four separate holes, not one bug):**
+1. `/api/download` (the per-video button) checked nothing. Double-click, or click while
+   the monitor had the same video queued, and it ran twice.
+2. `/api/music-videos/download` used the tracker only to pick an artist *folder*; it never
+   skipped a video it already had.
+3. The monitor and "Download All (new)" asked "do we have it *under this channel*?"
+   (`tracker[channel_url]`). A video filed under another channel, or under a
+   `music_video_<Artist>` key, looked new. A YouTube id is globally unique, so that
+   question never depended on where it was filed.
+4. Nothing looked at downloads already queued/running, so a double-clicked Download All,
+   or a monitor tick overlapping the previous one's backlog, queued the same videos again.
+
+**Fix:** `dedupe.py`, called from every path that queues a download (single, music,
+Download All, Retry, monitor). Three sources, checked in order: `in_progress` (active
+downloads list; never overridable), `downloaded` (tracker, ANY key), `on_disk` (video ids
+parsed from filenames by the library scan). `queue_unless_duplicate()` holds one lock across
+check + `queue_download()`; `queue_download` registers the entry synchronously, so the next
+caller sees it — without the lock two simultaneous requests both pass the check.
+
+**Decisions worth remembering:**
+- Manual routes answer **HTTP 409** `{duplicate, reason, can_force}`; `force: true` bypasses
+  `downloaded`/`on_disk` only. Retention keeps the tracker on purpose, so "downloaded" does
+  not mean "the file is still there" — a person must be able to re-fetch a pruned video.
+  The UI turns a 409 into a toast, or an "download it again anyway?" dialog when forceable.
+- Download All in mode `all` still ignores history (documented), but never queues something
+  already queued or running. Mode `new` now uses the cross-source, on-disk check.
+- The monitor takes an optional `is_duplicate` hook (it stays Flask-ignorant) and builds the
+  predicate once per channel. The "New Available" count excludes duplicates too.
+- `library.known_video_ids()` NEVER walks the NAS: it returns the id set from the last
+  completed scan, and after a restart (no scan yet) starts one in the background and returns
+  an empty set, so the check falls back to tracker + in-flight only. The set lives in its own
+  slot (`_KNOWN_IDS`), not in the cached scan dict, because that dict goes through `jsonify`
+  and a set is not serialisable. `_invalidate_library_scan()` deliberately leaves it alone.
+- False-positive risk of the filename match was considered: it compares the *video's own
+  11-char id* to a filename tail, so a collision would need a title to end in that exact id.
+
+**How to verify:** queue a video and click it again immediately -> 409 "already queued or
+downloading" (and `force` doesn't change that). After it finishes, click it from a different
+channel -> 409 "already downloaded", with a "download it again anyway?" prompt. Tests:
+`test_a_second_click_on_a_queued_video_is_refused_and_cannot_be_forced` and the others
+under "v1.13.0 duplicate downloads" in `tests/test_routes.py`, plus the two `is_duplicate`
+tests in `tests/test_scheduler.py`.
+
+**If it regresses (a duplicate gets through):** check which path queued it — every one must
+go through `dedupe.queue_unless_duplicate`; a new route that calls `queue_download` directly
+bypasses all of this. `grep -n "queue_download(" app.py` should find nothing.

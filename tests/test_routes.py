@@ -906,6 +906,158 @@ def test_plex_token_never_appears_in_a_request_url():
 
 
 
+# ---------------------------------------------------------------------------
+# v1.13.0 duplicate downloads
+# ---------------------------------------------------------------------------
+
+def _no_real_downloads():
+    """Swap the worker pool for a recorder so a test can queue without fetching."""
+    submitted = []
+    original = app_module._DOWNLOAD_EXECUTOR.submit
+    app_module._DOWNLOAD_EXECUTOR.submit = lambda fn, *a, **k: submitted.append(fn)
+    return submitted, original
+
+
+def _reset_download_state():
+    state.write_json(app_module.TRACKER_FILE, {}, indent=2)
+    import downloader
+    state.write_json(downloader.DOWNLOAD_TRACKER_FILE, {})
+
+
+VID = 'dQw4w9WgXcQ'
+
+
+def test_a_second_click_on_a_queued_video_is_refused_and_cannot_be_forced():
+    client = _client(authenticated=True)
+    _reset_download_state()
+    submitted, original = _no_real_downloads()
+    try:
+        first = client.post('/api/download', json={'video_id': VID, 'channel_url': 'c', 'title': 't'})
+        assert first.status_code == 200, first.get_data()
+        second = client.post('/api/download', json={'video_id': VID, 'channel_url': 'c', 'title': 't'})
+        assert second.status_code == 409
+        body = second.get_json()
+        assert body['duplicate'] and body['reason'] == 'in_progress' and body['can_force'] is False
+        forced = client.post('/api/download', json={'video_id': VID, 'channel_url': 'c',
+                                                    'title': 't', 'force': True})
+        assert forced.status_code == 409, 'force must never bypass an in-progress download'
+        assert len(submitted) == 1, f'{len(submitted)} downloads were queued for one video'
+    finally:
+        app_module._DOWNLOAD_EXECUTOR.submit = original
+        _reset_download_state()
+
+
+def test_a_video_held_under_any_other_source_is_a_duplicate_unless_forced():
+    client = _client(authenticated=True)
+    _reset_download_state()
+    # Filed under a music-video artist; the click comes from a channel.
+    state.write_json(app_module.TRACKER_FILE, {'music_video_Some_Artist': [VID]}, indent=2)
+    submitted, original = _no_real_downloads()
+    try:
+        resp = client.post('/api/download', json={'video_id': VID, 'channel_url': 'c', 'title': 't'})
+        assert resp.status_code == 409
+        assert resp.get_json()['reason'] == 'downloaded' and resp.get_json()['can_force'] is True
+        assert not submitted
+        forced = client.post('/api/download', json={'video_id': VID, 'channel_url': 'c',
+                                                    'title': 't', 'force': True})
+        assert forced.status_code == 200, 'a deliberate re-download must still be possible'
+        assert len(submitted) == 1
+    finally:
+        app_module._DOWNLOAD_EXECUTOR.submit = original
+        _reset_download_state()
+
+
+def test_music_download_skips_a_video_we_already_have():
+    client = _client(authenticated=True)
+    _reset_download_state()
+    state.write_json(app_module.TRACKER_FILE, {'music_video_Matchbox_20': [VID]}, indent=2)
+    submitted, original = _no_real_downloads()
+    try:
+        resp = client.post('/api/music-videos/download',
+                           json={'video_id': VID, 'title': 'x', 'artist': 'Matchbox Twenty'})
+        assert resp.status_code == 409 and resp.get_json()['duplicate']
+        assert not submitted
+    finally:
+        app_module._DOWNLOAD_EXECUTOR.submit = original
+        _reset_download_state()
+
+
+def test_download_all_new_skips_videos_held_elsewhere_and_queues_each_once():
+    client = _client(authenticated=True)
+    _reset_download_state()
+    channel = 'https://www.youtube.com/@chan'
+    state.write_json(app_module.CONFIG_FILE, {
+        'channels': [{'url': channel, 'download_path': './downloads',
+                      'plex_media_path': './downloads', 'download_mode': 'new'}],
+        '_secret_key': 'k'}, indent=4)
+    state.write_json(app_module.TRACKER_FILE, {'https://www.youtube.com/@other': ['aaaaaaaaaaa']}, indent=2)
+    submitted, original = _no_real_downloads()
+    original_listing = app_module.get_channel_videos
+    app_module.get_channel_videos = lambda url: [
+        {'id': 'aaaaaaaaaaa', 'title': 'held elsewhere'},
+        {'id': 'bbbbbbbbbbb', 'title': 'new'},
+        {'id': 'bbbbbbbbbbb', 'title': 'new, listed twice'}]
+    try:
+        resp = client.post('/api/channels/download-all', json={'url': channel})
+        body = resp.get_json()
+        assert resp.status_code == 200, body
+        assert body['started_count'] == 1, body
+        assert body['skipped_count'] == 2, body
+        # Pressing the button again while those are still queued queues nothing.
+        again = client.post('/api/channels/download-all', json={'url': channel}).get_json()
+        assert again['started_count'] == 0, again
+        assert len(submitted) == 1
+    finally:
+        app_module._DOWNLOAD_EXECUTOR.submit = original
+        app_module.get_channel_videos = original_listing
+        _reset_download_state()
+
+
+def test_download_all_in_all_mode_redownloads_history_but_not_in_flight():
+    client = _client(authenticated=True)
+    _reset_download_state()
+    channel = 'https://www.youtube.com/@chan2'
+    state.write_json(app_module.CONFIG_FILE, {
+        'channels': [{'url': channel, 'download_path': './downloads',
+                      'plex_media_path': './downloads', 'download_mode': 'all'}],
+        '_secret_key': 'k'}, indent=4)
+    state.write_json(app_module.TRACKER_FILE, {channel: ['ccccccccccc']}, indent=2)
+    submitted, original = _no_real_downloads()
+    original_listing = app_module.get_channel_videos
+    app_module.get_channel_videos = lambda url: [{'id': 'ccccccccccc', 'title': 'have it'}]
+    try:
+        first = client.post('/api/channels/download-all', json={'url': channel}).get_json()
+        assert first['started_count'] == 1, 'mode "all" is documented as ignoring history'
+        second = client.post('/api/channels/download-all', json={'url': channel}).get_json()
+        assert second['started_count'] == 0, 'a second press queued the same video again'
+    finally:
+        app_module._DOWNLOAD_EXECUTOR.submit = original
+        app_module.get_channel_videos = original_listing
+        _reset_download_state()
+
+
+def test_files_already_on_disk_count_as_duplicates():
+    import dedupe
+    import library
+    saved = dict(library._KNOWN_IDS)
+    library._KNOWN_IDS.update({'ids': frozenset({'zzzzzzzzzzz'}), 'scanned': True})
+    _reset_download_state()
+    try:
+        assert dedupe.find_existing('zzzzzzzzzzz') == 'on_disk'
+        assert dedupe.find_existing('yyyyyyyyyyy') is None
+    finally:
+        library._KNOWN_IDS.update(saved)
+
+
+def test_library_scan_extracts_video_ids_from_filenames():
+    import library
+    pattern = library._VIDEO_ID_TAIL_RE
+    assert pattern.search('Rick Astley - Never Gonna Give You Up-dQw4w9WgXcQ').group(1) == 'dQw4w9WgXcQ'
+    assert pattern.search('Weird Title With Spaces') is None
+    assert pattern.search('short-id') is None
+
+
+
 def main():
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
     failures = 0

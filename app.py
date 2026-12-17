@@ -9,6 +9,7 @@ import state
 import config_store
 import youtube
 import library
+import dedupe
 import tracker
 import webauth
 import updates
@@ -19,7 +20,7 @@ import scheduler
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, send_file
 from werkzeug.security import generate_password_hash, check_password_hash
 import downloader as downloader_module
-from downloader import (download_video, get_active_downloads, queue_download,
+from downloader import (download_video, get_active_downloads,
                         request_cancel, DownloadCancelled,
                         reconcile_interrupted, is_valid_video_id)
 from artwork_sync import (
@@ -510,6 +511,21 @@ def _run_conversion_job(config):
         _CONVERSION_STATE['finished_at'] = time.time()
 
 
+def _duplicate_response(reason, title=None):
+    """HTTP 409 for a video we already have or are already fetching.
+
+    `can_force` tells the UI whether offering "download again anyway" makes sense:
+    never for an in-progress download, where a second copy could only collide with
+    the first.
+    """
+    return jsonify({
+        'error': dedupe.describe(reason, title),
+        'duplicate': True,
+        'reason': reason,
+        'can_force': reason != dedupe.IN_PROGRESS,
+    }), 409
+
+
 @app.route('/api/download', methods=['POST'])
 @require_auth
 def api_download():
@@ -536,7 +552,11 @@ def api_download():
             plex_media_path = _resolve_plex_path(ch.get('plex_media_path', './downloads'))
             break
 
-    download_id = queue_download(video_id, title, channel_url, final_path=plex_media_path)
+    download_id, duplicate = dedupe.queue_unless_duplicate(
+        video_id, title, channel_url, final_path=plex_media_path,
+        force=bool(data.get('force')))
+    if duplicate:
+        return _duplicate_response(duplicate, title)
 
     def _do_download():
         try:
@@ -681,20 +701,33 @@ def api_channels_download_all():
                 _notify_download('failed', title, url, error=exc)
 
     started = []
+    skipped = {}
     for video in videos[:20]:
         vid = video['id']
-        if mode == 'new' and is_video_downloaded(vid, channel_url):
-            continue
-
         title = video.get('title', 'Unknown')
-        download_id = queue_download(vid, title, channel_url, final_path=plex_media_path)
+        # "new" skips anything we already have, under ANY channel or artist and
+        # on disk (it used to look only at this channel's own history). Every other
+        # mode means "ignore history", but a video already queued or running is
+        # still never queued twice -- that is what made a double-clicked
+        # "Download All" fetch the same twenty videos twice.
+        download_id, duplicate = dedupe.queue_unless_duplicate(
+            vid, title, channel_url, final_path=plex_media_path,
+            ignore_history=(mode != 'new'))
+        if duplicate:
+            skipped[duplicate] = skipped.get(duplicate, 0) + 1
+            continue
         _DOWNLOAD_EXECUTOR.submit(_download_one, video, download_path, plex_media_path, channel_url, download_id)
         started.append(vid)
 
+    message = f'Started downloading {len(started)} videos (check Downloads page for progress)'
+    if skipped:
+        message += f' - skipped {sum(skipped.values())} already downloaded or in progress'
     return jsonify({
         'success': True,
-        'message': f'Started downloading {len(started)} videos (check Downloads page for progress)',
-        'started_count': len(started)
+        'message': message,
+        'started_count': len(started),
+        'skipped_count': sum(skipped.values()),
+        'skipped': skipped,
     })
 
 @app.route('/api/stats')
@@ -1024,7 +1057,11 @@ def api_music_videos_download():
         artist = existing_artist
 
     channel_url = _music_key_for_artist(artist)
-    download_id = queue_download(video_id, title, channel_url, final_path=final_path)
+    download_id, duplicate = dedupe.queue_unless_duplicate(
+        video_id, title, channel_url, final_path=final_path,
+        force=bool(data.get('force')))
+    if duplicate:
+        return _duplicate_response(duplicate, title)
 
     def _do_download():
         print(f"DEBUG: _do_download thread started for video_id={video_id}")
@@ -1507,7 +1544,12 @@ def _monitor_start_download(video, channel):
     plex_media_path = _resolve_plex_path(channel.get('plex_media_path', './downloads'))
     vid = video['id']
     title = video.get('title', 'Unknown')
-    download_id = queue_download(vid, title, url, final_path=plex_media_path)
+    # Re-checked here, under the same lock that queues, even though the scheduler
+    # already filtered: two ticks (or a tick and a manual click) can race.
+    download_id, duplicate = dedupe.queue_unless_duplicate(
+        vid, title, url, final_path=plex_media_path)
+    if duplicate:
+        return None
 
     def _run():
         try:
@@ -1548,6 +1590,15 @@ def _monitor_downloaded_ids(channel_url):
     a 500-video channel, per channel, per tick.
     """
     return set(load_downloaded_tracker().get(channel_url, []))
+
+
+def _monitor_duplicate_check():
+    """A predicate factory for the scheduler: the returned function is True when we
+    already have, or are fetching, a video -- under any channel, or on disk. One
+    snapshot per call, so the scheduler builds it once per channel rather than
+    once per video."""
+    snapshot = dedupe.Snapshot()
+    return lambda video_id: snapshot.reason(video_id) is not None
 
 
 def _monitor_queue_depth():
@@ -1596,6 +1647,7 @@ _CHANNEL_MONITOR = scheduler.ChannelMonitor(
     load_config=load_config,
     list_videos=_monitor_list_videos,
     list_downloaded=_monitor_downloaded_ids,
+    is_duplicate=_monitor_duplicate_check,
     start_download=_monitor_start_download,
     queue_depth=_monitor_queue_depth,
     free_space=_monitor_free_space,
@@ -1695,7 +1747,13 @@ def api_download_retry(download_id):
     music_artist = _artist_from_music_key(channel_url)
     plex_media_path = _music_retry_destination(plex_media_path, music_artist)
 
-    new_id = queue_download(video_id, title, channel_url, final_path=plex_media_path)
+    # A retry is only useful while we still lack the video: it may have been
+    # downloaded since (manually, or by the monitor), or be running right now.
+    new_id, duplicate = dedupe.queue_unless_duplicate(
+        video_id, title, channel_url, final_path=plex_media_path,
+        force=bool((request.get_json(silent=True) or {}).get('force')))
+    if duplicate:
+        return _duplicate_response(duplicate, title)
 
     def _run():
         try:
