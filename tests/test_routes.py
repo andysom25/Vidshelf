@@ -25,6 +25,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -721,6 +722,8 @@ EXPECTED_ROUTES = {
     ('/api/system/info', 'GET'),
     ('/api/system/update-check', 'POST'),
     ('/api/system/version', 'GET'),
+    ('/api/duplicates/apply', 'POST'),
+    ('/api/duplicates/plan', 'GET'),
     ('/dashboard', 'GET'),
     ('/favicon.ico', 'GET'),
     ('/healthz', 'GET'),
@@ -1055,6 +1058,77 @@ def test_library_scan_extracts_video_ids_from_filenames():
     assert pattern.search('Rick Astley - Never Gonna Give You Up-dQw4w9WgXcQ').group(1) == 'dQw4w9WgXcQ'
     assert pattern.search('Weird Title With Spaces') is None
     assert pattern.search('short-id') is None
+
+
+
+# ---------------------------------------------------------------------------
+# v1.14.0 duplicate-file cleanup routes
+# ---------------------------------------------------------------------------
+
+def _duplicate_library():
+    root = tempfile.mkdtemp(prefix='vidshelf-duproutes-')
+    paths = []
+    for artist, age in (('One', 9), ('Two', 1)):
+        folder = os.path.join(root, artist)
+        os.makedirs(folder)
+        path = os.path.join(folder, 'Song-aaaaaaaaaaa.mp4')
+        with open(path, 'wb') as fh:
+            fh.write(b'x' * 10)
+        when = time.time() - age * 86400
+        os.utime(path, (when, when))
+        paths.append(path)
+    return root, paths
+
+
+def test_duplicate_cleanup_previews_then_deletes_only_what_was_previewed():
+    client = _client(authenticated=True)
+    root, (keep, extra) = _duplicate_library()
+    original = app_module._gather_media_roots
+    app_module._gather_media_roots = lambda cfg: [root]
+    try:
+        # Refuses without the explicit confirm, and a preview deletes nothing.
+        assert client.post('/api/duplicates/apply', json={}).status_code == 400
+        preview = client.get('/api/duplicates/plan').get_json()
+        assert preview['candidate_count'] == 1 and preview['plan_id']
+        assert os.path.exists(extra), 'a preview deleted something'
+        assert preview['groups'][0]['keep']['name'] == 'Song-aaaaaaaaaaa.mp4'
+
+        # A plan id that does not match the current library deletes nothing.
+        stale = client.post('/api/duplicates/apply',
+                            json={'confirm': 'DELETE', 'plan_id': 'not-the-plan'})
+        assert stale.status_code == 409 and stale.get_json()['stale']
+        missing = client.post('/api/duplicates/apply', json={'confirm': 'DELETE'})
+        assert missing.status_code == 409, 'apply must require the plan_id from a preview'
+        assert os.path.exists(extra)
+
+        done = client.post('/api/duplicates/apply',
+                           json={'confirm': 'DELETE', 'plan_id': preview['plan_id']})
+        body = done.get_json()
+        assert done.status_code == 200 and body['success'] and body['deleted_count'] == 1, body
+        assert os.path.exists(keep) and not os.path.exists(extra)
+    finally:
+        app_module._gather_media_roots = original
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_duplicate_cleanup_notices_when_the_library_changed_after_the_preview():
+    client = _client(authenticated=True)
+    root, (keep, extra) = _duplicate_library()
+    original = app_module._gather_media_roots
+    app_module._gather_media_roots = lambda cfg: [root]
+    try:
+        preview = client.get('/api/duplicates/plan').get_json()
+        folder = os.path.join(root, 'Three')
+        os.makedirs(folder)
+        with open(os.path.join(folder, 'Song-aaaaaaaaaaa.mp4'), 'wb') as fh:
+            fh.write(b'x')
+        resp = client.post('/api/duplicates/apply',
+                           json={'confirm': 'DELETE', 'plan_id': preview['plan_id']})
+        assert resp.status_code == 409 and resp.get_json()['stale']
+        assert os.path.exists(extra), 'deleted files the person never saw in the preview'
+    finally:
+        app_module._gather_media_roots = original
+        shutil.rmtree(root, ignore_errors=True)
 
 
 

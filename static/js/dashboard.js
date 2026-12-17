@@ -2660,6 +2660,112 @@ async function findPlexLibraries() {
             }
         }
 
+        // ---------- Duplicate videos ----------
+        // The plan id from the last scan. Sent back with the delete, so the server
+        // can refuse if the library changed after the person reviewed the preview.
+        let duplicatesPlanId = null;
+
+        function duplicateFileLine(f, label, color) {
+            return `<div style="font-size:0.85em;color:${color};">${label} ${escapeHtml(f.artist || '(root)')} — ${escapeHtml(f.name)}`
+                + ` <span style="color:#606070;">(${formatBytes(f.size_bytes)}, ${new Date(f.modified_at * 1000).toLocaleDateString()})</span></div>`;
+        }
+
+        async function scanDuplicates() {
+            const btn = document.getElementById('duplicates-scan-btn');
+            const out = document.getElementById('duplicates-result');
+            const policy = document.getElementById('duplicates-policy').value;
+            btn.disabled = true;
+            duplicatesPlanId = null;
+            out.innerHTML = '<div class="loading" style="padding:12px;"><div class="spinner" style="width:20px;height:20px;"></div></div>';
+            try {
+                const resp = await fetchWithTimeout('/api/duplicates/plan?policy=' + encodeURIComponent(policy), {}, 120000);
+                const p = await resp.json();
+                if (p.error) {
+                    out.innerHTML = `<div style="color:#f8a5b0;">⚠️ ${escapeHtml(p.error)}</div>`;
+                    return;
+                }
+                // A root skipped because it looks unmounted must be visible, not silent.
+                const rootErrors = (p.roots || []).filter(r => r.error);
+                const warn = rootErrors.length
+                    ? '<div style="margin-bottom:10px;">' + rootErrors.map(r =>
+                        `<div style="color:#f0c674;font-size:0.88em;">⚠️ ${escapeHtml(r.root)}: ${escapeHtml(r.error)}</div>`
+                      ).join('') + '</div>'
+                    : '';
+                if (!p.candidate_count) {
+                    out.innerHTML = warn + `<div style="color:#7ddf90;">✅ No duplicates found — `
+                        + `${p.files_with_ids} video file(s) checked across ${(p.roots || []).length} folder(s).</div>`;
+                    return;
+                }
+                duplicatesPlanId = p.plan_id;
+                const gb = (p.total_bytes / (1024 ** 3)).toFixed(2);
+                let html = warn + `<div style="margin-bottom:10px;">Found <strong>${p.duplicate_groups}</strong> video(s) saved more than once. `
+                    + `Removing <strong>${p.candidate_count}</strong> extra cop${p.candidate_count === 1 ? 'y' : 'ies'} would free <strong>${gb} GB</strong>.`
+                    + (p.remaining ? ` (${p.remaining} more after this batch — scan again afterwards.)` : '') + '</div>';
+                html += '<div style="max-height:260px;overflow:auto;border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px;">';
+                html += p.groups.map(g =>
+                    '<div style="margin-bottom:8px;">'
+                    + duplicateFileLine(g.keep, '✅ keep  ', '#7ddf90')
+                    + g.remove.map(r => duplicateFileLine(r, '🗑 remove', '#f8a5b0')).join('')
+                    + '</div>'
+                ).join('');
+                if (p.groups_truncated) {
+                    html += '<div style="font-size:0.85em;color:#606070;margin-top:6px;">…and more groups not shown</div>';
+                }
+                html += '</div>';
+                html += `<button class="btn" style="margin-top:12px;background:rgba(220,53,69,0.15);color:#f8a5b0;border:1px solid rgba(220,53,69,0.35);"`
+                    + ` onclick="applyDuplicates(${p.candidate_count})">🗑 Delete these ${p.candidate_count} duplicate file(s)</button>`;
+                out.innerHTML = html;
+            } catch (e) {
+                out.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(describeFetchError(e))}</div>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function applyDuplicates(count) {
+            showConfirmModal(
+                `Permanently delete ${count} duplicate video file(s)?\n\nThe copy marked "keep" for each video stays. `
+                + `This cannot be undone.`,
+                async function() {
+                    const out = document.getElementById('duplicates-result');
+                    out.innerHTML = '<div class="loading" style="padding:12px;"><div class="spinner" style="width:20px;height:20px;"></div></div>';
+                    try {
+                        const resp = await fetchWithTimeout('/api/duplicates/apply', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                confirm: 'DELETE',
+                                plan_id: duplicatesPlanId,
+                                policy: document.getElementById('duplicates-policy').value
+                            })
+                        }, 180000);
+                        const data = await resp.json();
+                        if (!data.success) {
+                            out.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(data.error || 'failed')}</div>`;
+                            return;
+                        }
+                        const gb = (data.freed_bytes / (1024 ** 3)).toFixed(2);
+                        let html = `<div style="color:#7ddf90;">✅ Deleted ${data.deleted_count} duplicate file(s), freed ${gb} GB.</div>`;
+                        if ((data.failed || []).length) {
+                            html += `<div style="color:#f8a5b0;margin-top:6px;">${data.failed.length} deletion(s) failed.</div>`;
+                        }
+                        if ((data.skipped || []).length) {
+                            html += `<div style="color:#f0c674;margin-top:6px;">${data.skipped.length} skipped for safety (the copy to keep was missing).</div>`;
+                        }
+                        if (data.remaining) {
+                            html += `<div style="margin-top:6px;">${data.remaining} more remain — scan again to continue.</div>`;
+                        }
+                        out.innerHTML = html;
+                        duplicatesPlanId = null;
+                        showToast(`✅ Freed ${gb} GB`, 'success');
+                        loadDashboardStats();
+                    } catch (e) {
+                        out.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(describeFetchError(e))}</div>`;
+                    }
+                }
+            );
+        }
+
         // ---------- System Health ----------
         async function loadSystemHealth() {
             const list = document.getElementById('system-health-list');

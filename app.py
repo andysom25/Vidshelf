@@ -10,6 +10,7 @@ import config_store
 import youtube
 import library
 import dedupe
+import duplicates
 import tracker
 import webauth
 import updates
@@ -1909,6 +1910,77 @@ def api_retention_apply():
         'failed': applied.get('failed', []),
         'freed_bytes': applied.get('freed_bytes', 0),
         'plan_error': result['plan'].get('error'),
+    })
+
+
+# --------------------------------------------------------------------------
+# Duplicate files already on disk (duplicates.py)
+# --------------------------------------------------------------------------
+
+def _duplicates_plan(policy):
+    return duplicates.plan(_gather_media_roots(load_config()), policy=policy)
+
+
+@app.route('/api/duplicates/plan')
+@require_auth
+def api_duplicates_plan():
+    """Dry run -- which duplicate copies would be removed. Never deletes anything."""
+    plan = _duplicates_plan(request.args.get('policy', duplicates.DEFAULT_POLICY))
+    # Trimmed: a library with many duplicates would return hundreds of rows, and
+    # the UI shows a sample next to the totals.
+    groups = plan['groups'][:25]
+
+    def _file(f):
+        return {'name': f['name'], 'artist': f['artist'], 'size_bytes': f['size_bytes'],
+                'modified_at': f['modified_at']}
+
+    return jsonify({
+        'policy': plan['policy'],
+        'roots': plan['roots'],
+        'error': plan['error'],
+        'plan_id': plan.get('plan_id'),
+        'duplicate_groups': plan['duplicate_groups'],
+        'candidate_count': plan['candidate_count'],
+        'total_bytes': plan['total_bytes'],
+        'remaining': plan['remaining'],
+        'files_with_ids': plan['files_with_ids'],
+        'groups': [{'video_id': g['video_id'], 'keep': _file(g['keep']),
+                    'remove': [_file(r) for r in g['remove']]} for g in groups],
+        'groups_truncated': len(plan['groups']) > len(groups),
+    })
+
+
+@app.route('/api/duplicates/apply', methods=['POST'])
+@require_auth
+def api_duplicates_apply():
+    """Delete duplicate copies. Needs the explicit confirm AND the plan_id from the
+    preview the person looked at: if the library changed since, the ids differ and
+    nothing is deleted, so what is removed is always what was shown."""
+    data = request.get_json(silent=True) or {}
+    if data.get('confirm') != 'DELETE':
+        return jsonify({'error': "Refusing to delete without {\"confirm\": \"DELETE\"}"}), 400
+    plan = _duplicates_plan(data.get('policy', duplicates.DEFAULT_POLICY))
+    if plan['error']:
+        return jsonify({'success': False, 'error': plan['error']}), 409
+    if not data.get('plan_id') or data['plan_id'] != plan.get('plan_id'):
+        return jsonify({'success': False, 'stale': True,
+                        'error': 'Your library changed since the preview. Scan again to '
+                                 'review the current duplicates before deleting.'}), 409
+    applied = duplicates.apply(plan)
+    if applied['deleted']:
+        library._invalidate_library_scan()
+        try:
+            trigger_plex_refresh(load_config())
+        except Exception as exc:  # noqa: BLE001
+            _log.warning('Post-duplicate-cleanup Plex refresh failed: %s', exc)
+    return jsonify({
+        'success': not applied.get('error'),
+        'error': applied.get('error'),
+        'deleted_count': len(applied['deleted']),
+        'failed': applied['failed'],
+        'skipped': applied['skipped'],
+        'freed_bytes': applied['freed_bytes'],
+        'remaining': plan['remaining'],
     })
 
 

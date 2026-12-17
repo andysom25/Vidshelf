@@ -723,6 +723,35 @@
                 <div id="retention-result" style="margin-top:14px;"></div>
             </div>
 
+            <!-- Duplicate files -->
+            <div class="section">
+                <div class="section-header">
+                    <h3>🧬 Duplicate Videos</h3>
+                </div>
+                <p class="text-muted mb-12">
+                    Finds the <em>same YouTube video</em> saved more than once, whether in two
+                    artist folders, two channels, or twice in one folder, and removes the extra
+                    copies. Two files only count as the same video when the video id in their
+                    filename matches; similar titles never do. One copy of every video is always
+                    kept, and you see exactly which before anything is deleted. Download history
+                    is left alone, so a removed copy is not downloaded again.
+                </p>
+                <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;">
+                    <div class="form-group" style="margin:0;">
+                        <label for="duplicates-policy">Which copy to keep</label>
+                        <select id="duplicates-policy" style="min-width:240px;">
+                            <option value="oldest">Oldest (the original)</option>
+                            <option value="newest">Newest</option>
+                            <option value="largest">Largest file</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-secondary" onclick="scanDuplicates()" id="duplicates-scan-btn">
+                        🔍 Scan for duplicates
+                    </button>
+                </div>
+                <div id="duplicates-result" style="margin-top:14px;"></div>
+            </div>
+
             <!-- Download History -->
             <div class="section">
                 <div class="section-header">
