@@ -1250,15 +1250,14 @@ def plex_find_library_key(config):
     if not base_url:
         return None
     headers = _plex_headers(config)
-    plex_config = config.get('plex', {})
-    token = plex_config.get('token', '')
     
     try:
         # Attempt with headers first
+        # Token travels in the X-Plex-Token header only. It used to be retried
+        # as a ?X-Plex-Token= query parameter on a 401, but requests puts the
+        # full URL in its exception text, so a connection error then logged the
+        # account-wide token to `docker logs`.
         resp = requests.get(f"{base_url}/library/sections", headers=headers, timeout=10)
-        if resp.status_code == 401:
-            # Retry with token as query parameter
-            resp = requests.get(f"{base_url}/library/sections?X-Plex-Token={token}", timeout=10)
         resp.raise_for_status()
         data = resp.json()
         directories = data.get('MediaContainer', {}).get('Directory', [])
@@ -1314,13 +1313,9 @@ def plex_list_libraries(config):
     if not base_url:
         return []
     headers = _plex_headers(config)
-    plex_config = config.get('plex', {})
-    token = plex_config.get('token', '')
 
     try:
         resp = requests.get(f"{base_url}/library/sections", headers=headers, timeout=10)
-        if resp.status_code == 401:
-            resp = requests.get(f"{base_url}/library/sections?X-Plex-Token={token}", timeout=10)
         resp.raise_for_status()
         directories = resp.json().get('MediaContainer', {}).get('Directory', [])
     except Exception as exc:
@@ -1888,13 +1883,15 @@ def trigger_plex_refresh(config):
             plex_config['music_video_library_key'] = library_key
     
     # If no specific library key, try to trigger a general scan
+    # Header, not ?X-Plex-Token=: a requests exception embeds the URL, and the
+    # failure is logged below.
     if library_key:
-        url = f"{server_url}/library/sections/{library_key}/refresh?X-Plex-Token={token}"
+        url = f"{server_url}/library/sections/{library_key}/refresh"
     else:
-        url = f"{server_url}/library/sections/all/refresh?X-Plex-Token={token}"
+        url = f"{server_url}/library/sections/all/refresh"
     
     try:
-        resp = requests.get(url, timeout=10)
+        resp = requests.get(url, headers=_plex_headers(config), timeout=10)
         if resp.status_code in (200, 202):
             _log.info("Plex library refresh triggered successfully")
             return True

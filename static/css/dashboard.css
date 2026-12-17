@@ -137,6 +137,8 @@ body {
     background: rgba(233, 69, 96, 0.22);
     color: #ff6b80;
 }
+.logout-form { margin: 0; }
+button.btn-logout { cursor: pointer; font-family: inherit; }
 .btn-logout {
     display: block;
     width: 100%;

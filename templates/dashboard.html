@@ -48,7 +48,7 @@
                 <div class="avatar">{{ username[0].upper() }}</div>
                 <span class="username">{{ username }}</span>
             </div>
-            <a href="{{ url_for('logout') }}" class="btn-logout">Sign Out</a>
+            <form method="post" action="{{ url_for('logout') }}" class="logout-form"><button type="submit" class="btn-logout">Sign Out</button></form>
             <div class="version-badge">
                 <span id="version-current">Vidshelf</span>
                 <a id="version-update-pill" class="update-pill" href="#" target="_blank" rel="noopener noreferrer"></a>
