@@ -41,7 +41,7 @@ app_module.app.config['TESTING'] = True
 # Reachable without a session. Everything else must reject anonymous callers.
 # favicon belongs here deliberately: it serves a static inline SVG, and
 # browsers request it on the login page before any session exists.
-PUBLIC_ENDPOINTS = {'login', 'logout', 'static', 'favicon'}
+PUBLIC_ENDPOINTS = {'login', 'logout', 'static', 'favicon', 'healthz'}
 
 
 def _client(authenticated):
@@ -723,6 +723,7 @@ EXPECTED_ROUTES = {
     ('/api/system/version', 'GET'),
     ('/dashboard', 'GET'),
     ('/favicon.ico', 'GET'),
+    ('/healthz', 'GET'),
     ('/login', 'GET,POST'),
     ('/logout', 'GET'),
     ('/static/<path:filename>', 'GET'),
