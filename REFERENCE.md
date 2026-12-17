@@ -6145,3 +6145,33 @@ Worth recording that the notes did not prevent them:
 Both produced confident, wrong readings about whether the deployed code was
 current — the exact question being asked. When a check disagrees with another
 observation, suspect the check.
+
+---
+
+## v1.12.2 — `/healthz`, the first public endpoint added since login existed
+
+**What changed:** `GET /healthz` returns `200 {"status": "ok"}` with no login, for
+load balancers and uptime probes. It deliberately reads no config, disk or network,
+so it is a liveness check only: it will stay green while the NAS mount is gone or
+downloads are failing. Use `docker exec vidshelf df -h` (see gotcha #1) for that.
+
+**Why it is worth a section:** the README and the route tests both used to say
+"every endpoint requires a login". `/healthz` is added to `PUBLIC_ENDPOINTS` in
+`tests/test_routes.py` and to the route inventory; the README claim was reworded
+to "except a short, test-pinned list". If a future endpoint is meant to be
+public, it must be added to that set on purpose — a test failing on an anonymous
+200 is the guard working, not a flaky test.
+
+**Shipped with it:** three Dependabot bumps that had been sitting on `dev`
+(`charset-normalizer` 3.5.1, `idna` 3.19, `docker/setup-buildx-action` 4.3.0).
+
+**Release mechanics worth remembering:** the `/healthz` commit landed on `main`
+*without* a `VERSION` bump, so CI published no image and the running container
+(which uses `docker-compose.override.yml` -> `ghcr.io/andysom25/vidshelf:latest`)
+correctly kept serving 404 for it. "main has new code but my container doesn't"
+with an unchanged `VERSION` is expected, not a failed deploy.
+
+**How to verify after upgrading:** `curl -s localhost:5000/healthz` returns
+`{"status":"ok"}` without a session cookie.
+**If it regresses:** 404 means the container is still on 1.12.1 — check the
+sidebar version and `docker inspect vidshelf --format '{{.Config.Image}}'`.
