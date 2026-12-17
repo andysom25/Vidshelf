@@ -1464,6 +1464,16 @@ def api_system_version():
     enabled = config.get('update_check_enabled', True)
     return jsonify(updates.get_status(APP_VERSION, enabled=enabled))
 
+@app.route('/healthz', methods=['GET'])
+def healthz():
+    """Simple liveness probe for load balancers and uptime checks.
+
+    Deliberately unauthenticated and side-effect-free: it returns 200 as soon
+    as the Flask app is up, without touching config, disk, or the network.
+    """
+    return jsonify({'status': 'ok'})
+
+
 
 # --------------------------------------------------------------------------
 # Channel monitor (scheduler.py) — the module is deliberately ignorant of Flask,
