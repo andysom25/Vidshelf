@@ -10,9 +10,11 @@ after_request hook — is exported as a plain function and wired up by app.py.
 """
 
 import functools
+import os
 import time
+from urllib.parse import urlsplit
 
-from flask import jsonify, session
+from flask import jsonify, request, session
 
 
 def require_auth(view):
@@ -103,3 +105,43 @@ def _set_security_headers(response):
     if response.mimetype == 'text/html':
         response.headers['Cache-Control'] = 'no-store, must-revalidate'
     return response
+
+
+# ---------------------------------------------------------------------------
+# Same-origin check for state-changing requests
+# ---------------------------------------------------------------------------
+
+_SAFE_METHODS = ('GET', 'HEAD', 'OPTIONS')
+
+
+def _extra_allowed_hosts():
+    """Hosts besides the request's own that may originate a write, from the
+    ALLOWED_ORIGINS env var (comma-separated hostnames or host:port). Only needed
+    if a reverse proxy rewrites the Host header, which would make every browser
+    POST look cross-origin."""
+    raw = os.environ.get('ALLOWED_ORIGINS', '')
+    return {h.strip().lower() for h in raw.split(',') if h.strip()}
+
+
+def check_same_origin():
+    """before_request hook: refuse a browser write that came from another site.
+
+    The session cookie is SameSite=Lax and the JSON endpoints need a CORS
+    preflight, which together already block the usual cross-site tricks. This is
+    the second layer, so the protection does not rest on one browser default.
+
+    A browser always sends Origin on a cross-site POST (and on same-site ones in
+    current browsers); older ones may send only Referer. Requests with neither —
+    curl, scripts, the test client — are not browser CSRF and pass.
+    """
+    if request.method in _SAFE_METHODS:
+        return None
+    source = request.headers.get('Origin') or request.headers.get('Referer')
+    if not source:
+        return None
+    if source == 'null':   # sandboxed/opaque origin: never ours
+        return jsonify({'error': 'Cross-origin request refused'}), 403
+    host = (urlsplit(source).netloc or '').lower()
+    if host and (host == request.host.lower() or host in _extra_allowed_hosts()):
+        return None
+    return jsonify({'error': 'Cross-origin request refused'}), 403

@@ -105,7 +105,10 @@ The Artists page mirrors what shows up in Plex: each tracked artist here becomes
 - No hardcoded credentials — a random admin password is generated on first run (or set your own via env vars) and printed once to the logs
 - Session-signing key is randomly generated and persisted, not a fixed value baked into source
 - Login throttling, security response headers, SSRF guarding on every endpoint that fetches a URL, hardened session cookies
-- Runs with **no added Linux capabilities** (`cap_drop: ALL`), and `config.json` is written owner-only
+- Runs with **no added Linux capabilities** (`cap_drop: ALL`) and `no-new-privileges`, and `config.json` is written owner-only
+- **Cross-site write protection** — a browser request that changes anything is refused unless its `Origin`/`Referer` is this site, on top of `SameSite=Lax` cookies. Sign-out is a POST, so a stray image or link on another page cannot log you out
+- Video ids are validated as real 11-character YouTube ids before anything is downloaded or filed
+- The Plex token travels only in a request header, never in a URL, so it cannot end up in logs through an error message
 - The Plex token is never sent to the browser — the interface only needs to know whether one is set
 - **Every endpoint requires a login except a short, test-pinned list of public ones** (`/login`, `/logout`, static files, the favicon, and `/healthz`). The test suite enforces it: any other endpoint must refuse an anonymous caller before it validates anything else, across both GET and POST
 
@@ -289,6 +292,7 @@ All optional — see `.env.example` for the full template.
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | Set your own admin login. If unset, a random password is generated on first run and printed once to the logs. |
 | `SECRET_KEY` | Flask session-signing key. Auto-generated and persisted into `config.json` if unset. |
 | `SESSION_COOKIE_SECURE` | Set `true` only if served over HTTPS (e.g. behind a reverse proxy). |
+| `ALLOWED_ORIGINS` | Comma-separated extra hostnames (`vidshelf.example.com` or `host:port`) allowed to submit changes. Only needed if a reverse proxy **rewrites the `Host` header**, which makes every browser save fail with "Cross-origin request refused". Proxies that pass `Host` through (nginx proxy manager's default) need nothing. |
 | `PLEX_CLIENT_ID` / `PLEX_PRODUCT` | This deployment's identity for Plex's OAuth flow. Auto-generated/persisted if unset. |
 | `NAS_SMB_USER` / `NAS_SMB_PASS` / `NAS_SMB_DEVICE` | Only needed if you use the Docker Compose `cifs` volume for a network share — see the comments in `docker-compose.yml`. |
 | `FFMPEG_PATH` | Override the ffmpeg/ffprobe binary location if not on `PATH`. |

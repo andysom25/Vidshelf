@@ -725,7 +725,7 @@ EXPECTED_ROUTES = {
     ('/favicon.ico', 'GET'),
     ('/healthz', 'GET'),
     ('/login', 'GET,POST'),
-    ('/logout', 'GET'),
+    ('/logout', 'POST'),
     ('/static/<path:filename>', 'GET'),
 }
 
@@ -794,6 +794,116 @@ def test_html_is_not_cacheable_but_static_assets_are():
     assert 'no-store' not in resp.headers.get('Cache-Control', ''), (
         'static assets should revalidate via ETag, not be re-downloaded every '
         'time — no-store here costs ~170 KB per navigation')
+
+
+# ---------------------------------------------------------------------------
+# v1.12.2 hardening
+# ---------------------------------------------------------------------------
+
+def test_cross_origin_writes_are_refused():
+    """A browser POST whose Origin (or Referer) is another site is refused, even
+    with a valid session; same-origin and header-less (curl/script) writes pass."""
+    client = _client(authenticated=True)
+    url = '/api/retention/config'
+    foreign = client.post(url, json={}, headers={'Origin': 'https://evil.example'})
+    assert foreign.status_code == 403, foreign.status_code
+    opaque = client.post(url, json={}, headers={'Origin': 'null'})
+    assert opaque.status_code == 403
+    by_referer = client.post(url, json={}, headers={'Referer': 'https://evil.example/x'})
+    assert by_referer.status_code == 403
+    same = client.post(url, json={}, headers={'Origin': 'http://localhost'})
+    assert same.status_code != 403, 'same-origin write was refused'
+    bare = client.post(url, json={})
+    assert bare.status_code != 403, 'a header-less write (curl, scripts) was refused'
+    # Reads are never gated, whatever the Origin.
+    assert client.get('/api/stats', headers={'Origin': 'https://evil.example'}).status_code != 403
+
+
+def test_allowed_origins_env_admits_a_proxy_host():
+    client = _client(authenticated=True)
+    os.environ['ALLOWED_ORIGINS'] = 'vidshelf.example.com, other.example'
+    try:
+        ok = client.post('/api/retention/config', json={},
+                         headers={'Origin': 'https://vidshelf.example.com'})
+        assert ok.status_code != 403
+    finally:
+        del os.environ['ALLOWED_ORIGINS']
+
+
+def test_logout_is_post_only():
+    client = _client(authenticated=True)
+    assert client.get('/logout').status_code == 405
+    with client.session_transaction() as sess:
+        assert sess.get('username') == 'admin', 'GET /logout must not end the session'
+    assert client.post('/logout').status_code == 302
+    with client.session_transaction() as sess:
+        assert 'username' not in sess
+
+
+def test_download_endpoints_reject_malformed_video_ids():
+    client = _client(authenticated=True)
+    for bad in ('mp4', 'a', 'x&list=PL1234567', 'dQw4w9WgXcQ/../x', 'dQw4w9WgXcQQ', 12345678901):
+        for path in ('/api/download', '/api/music-videos/download'):
+            resp = client.post(path, json={'video_id': bad, 'channel_url': '', 'title': 't',
+                                           'artist': 'a'})
+            assert resp.status_code == 400, f'{path} accepted video_id {bad!r}'
+    import downloader
+    assert downloader.is_valid_video_id('dQw4w9WgXcQ')
+    assert downloader.is_valid_video_id('a-b_c-d_e-f')
+    for bad in ('', 'mp4', None, 5, 'dQw4w9WgXc!'):
+        assert not downloader.is_valid_video_id(bad)
+    try:
+        downloader.download_video('mp4', '.', '.')
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('download_video accepted an invalid id')
+
+
+def test_config_post_cannot_replace_credentials():
+    client = _client(authenticated=True)
+    state.write_json(app_module.CONFIG_FILE,
+                     {'_secret_key': 'real-key', '_auth': {'password_hash': 'real-hash'},
+                      '_plex_client_id': 'old'}, indent=4)
+    resp = client.post('/api/config', json={'_secret_key': 'attacker',
+                                            '_auth': {'password_hash': 'attacker'},
+                                            '_plex_client_id': 'new'})
+    assert resp.status_code == 200
+    after = state.read_json(app_module.CONFIG_FILE)
+    assert after['_secret_key'] == 'real-key'
+    assert after['_auth'] == {'password_hash': 'real-hash'}
+    assert after['_plex_client_id'] == 'new', 'the legitimate round-trip key was blocked'
+
+
+def test_plex_token_never_appears_in_a_request_url():
+    """requests embeds the full URL in its exception text, which is then logged:
+    a token in the query string ends up in `docker logs`."""
+    import artwork_sync
+    seen = []
+
+    class Boom(Exception):
+        pass
+
+    def fake_get(url, **kwargs):
+        seen.append((url, kwargs))
+        raise Boom(url)
+
+    original = artwork_sync.requests.get
+    artwork_sync.requests.get = fake_get
+    try:
+        config = {'plex': {'server_url': 'http://plex:32400', 'token': 'SECRET-TOKEN',
+                           'music_video_library_key': '7'}}
+        artwork_sync.trigger_plex_refresh(config)
+        artwork_sync.plex_find_library_key(config)
+        artwork_sync.plex_list_libraries(config)
+    finally:
+        artwork_sync.requests.get = original
+    assert seen, 'no Plex request was made'
+    for url, kwargs in seen:
+        assert 'SECRET-TOKEN' not in url, f'token in URL: {url}'
+        assert 'X-Plex-Token=' not in url
+        assert kwargs.get('headers', {}).get('X-Plex-Token') == 'SECRET-TOKEN'
+
 
 
 def main():

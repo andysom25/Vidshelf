@@ -368,6 +368,17 @@ def build_format_selector(max_height=None):
     )
 
 
+# A YouTube video id is exactly 11 characters of [A-Za-z0-9_-]. It is spliced into
+# a watch URL and later matched as a substring of filenames in the shared
+# downloads folder, so an unchecked value is not harmless: "mp4" would match an
+# unrelated file and file it into the library, and "x&list=..." changes the URL.
+VIDEO_ID_RE = re.compile(r'[A-Za-z0-9_-]{11}')
+
+
+def is_valid_video_id(video_id):
+    return isinstance(video_id, str) and VIDEO_ID_RE.fullmatch(video_id) is not None
+
+
 def download_video(video_id, download_path, plex_media_path, title='Unknown', channel_url='', download_id=None, max_height=None, cookies_file=None, music_artist=None):
     """Download a video with progress tracking. Runs synchronously but updates progress file.
 
@@ -377,6 +388,8 @@ def download_video(video_id, download_path, plex_media_path, title='Unknown', ch
     byte unaffected. See titles.build_music_video_title() for why this can be
     done here but not in the Plex-side cleanup.
     """
+    if not is_valid_video_id(video_id):
+        raise ValueError(f'invalid video id: {video_id!r}')
     if download_id is None:
         download_id = f"{video_id}_{int(time.time())}"
 

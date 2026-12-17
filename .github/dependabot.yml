@@ -24,6 +24,20 @@ updates:
       - dependencies
       - github-actions
 
+  # The bgutil PO-token provider image is pinned by digest in docker-compose.yml;
+  # this turns upstream changes into reviewable PRs instead of silent drift.
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "chore"
+    labels:
+      - dependencies
+      - docker
+
   # yt-dlp is deliberately excluded: .github/workflows/bump-yt-dlp.yml already
   # proposes those bumps, and it runs the full test suite against the new pin
   # before opening a PR. Two bots racing on the same line would just conflict.

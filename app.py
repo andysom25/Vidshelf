@@ -21,7 +21,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import downloader as downloader_module
 from downloader import (download_video, get_active_downloads, queue_download,
                         request_cancel, DownloadCancelled,
-                        reconcile_interrupted)
+                        reconcile_interrupted, is_valid_video_id)
 from artwork_sync import (
     ArtworkWatcher, sync_artist_artwork, sync_all_artists,
     trigger_plex_refresh, setup_logging, folder_to_artist,
@@ -196,6 +196,7 @@ require_auth = webauth.require_auth
 # an app, and webauth deliberately knows nothing about one — that is what lets
 # every blueprint import require_auth without a cycle back through app.py.
 app.after_request(webauth._set_security_headers)
+app.before_request(webauth.check_same_origin)
 
 
 def _cookies_file():
@@ -359,7 +360,7 @@ def login():
             flash('Invalid username or password.', 'error')
     return render_template('login.html')
 
-@app.route('/logout')
+@app.route('/logout', methods=['POST'])
 def logout():
     session.pop('username', None)
     flash('You have been logged out.', 'info')
@@ -518,6 +519,8 @@ def api_download():
     title = data.get('title', 'Unknown')
     if not video_id:
         return jsonify({'error': 'Missing video_id'}), 400
+    if not is_valid_video_id(video_id):
+        return jsonify({'error': 'Invalid video_id'}), 400
 
     config = load_config()
     download_path = './downloads'
@@ -736,6 +739,9 @@ def api_library_stats():
     force = request.args.get('refresh') in ('1', 'true', 'yes')
     return jsonify(_library_scan(force=force))
 
+_SERVER_OWNED_CONFIG_KEYS = ('_auth', '_secret_key')
+
+
 @app.route('/api/config', methods=['GET', 'POST'])
 @require_auth
 def api_config():
@@ -778,9 +784,16 @@ def api_config():
             merged = dict(new_config)
             # A caller may legitimately set an internal key (the GET response
             # exposes _plex_client_id, so the editor can round-trip it) — only
-            # fill in the ones it left out.
+            # fill in the ones it left out. The credential keys are different:
+            # the server's copy always wins, so a client can never replace the
+            # password hash or the session-signing key through this endpoint
+            # (the in-memory admin hash would also silently diverge from the
+            # file until the next restart).
             for key, value in preserved.items():
-                merged.setdefault(key, value)
+                if key in _SERVER_OWNED_CONFIG_KEYS:
+                    merged[key] = value
+                else:
+                    merged.setdefault(key, value)
             # Non-underscore settings that aren't user-facing config but are
             # written by other endpoints would otherwise be dropped too.
             for key in ('update_check_enabled',):
@@ -978,6 +991,8 @@ def api_music_videos_download():
 
     if not video_id:
         return jsonify({'error': 'Missing video_id'}), 400
+    if not is_valid_video_id(video_id):
+        return jsonify({'error': 'Invalid video_id'}), 400
 
     # Download locally first (ext4 filesystem) to avoid CIFS/os.sendfile issues,
     # then download_video will copy the finished file to the final Y:\ mount.

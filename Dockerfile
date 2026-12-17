@@ -26,7 +26,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # is what yt-dlp auto-detects with zero extra config, so no --js-runtimes flag
 # is needed. curl/unzip above are only for this install step, not runtime deps
 # of the app itself.
-RUN curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh \
+# Pinned to an exact version (v2.9.9) rather than "latest", so a rebuild can't
+# pick up a different JS runtime than the one that was tested. Bump it on purpose.
+RUN curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh -s v2.9.9 \
     && apt-get purge -y --auto-remove curl unzip \
     && rm -rf /var/lib/apt/lists/* /root/.cache
 
@@ -43,15 +45,22 @@ COPY . .
 # normally a mounted volume; creating it here means an unmounted run (plain
 # `docker run` with no -v) still starts cleanly instead of failing on the
 # first config write.
+#
+# Deliberately NO `USER` instruction and no chown. The container runs as root
+# with every capability dropped (docker-compose.yml: cap_drop ALL). That
+# combination is load-bearing: root WITHOUT CAP_DAC_OVERRIDE can only write to
+# paths root owns, so chown-ing /app/data to another uid makes it unwritable.
+# Going non-root was tried for v1.12.2 and rejected - see REFERENCE.md.
 RUN mkdir -p downloads downloads/music_videos data
 
 EXPOSE 5000
 
 # Without this, `restart: unless-stopped` can't tell a wedged app from a healthy
-# one — the container stays "up" while serving nothing. Hits /login because it's
-# the only route that answers without a session. Uses urllib rather than curl so
-# the slim image doesn't need an extra package.
+# one — the container stays "up" while serving nothing. Hits /healthz, the
+# unauthenticated liveness route (v1.12.2) - cheaper than /login, which renders a
+# template. Uses urllib rather than curl so the slim image doesn't need an extra
+# package.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/login', timeout=4).status == 200 else 1)" || exit 1
+    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/healthz', timeout=4).status == 200 else 1)" || exit 1
 
 CMD ["python", "app.py"]
