@@ -38,21 +38,20 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Run as an unprivileged user. uid/gid 1000 matches the uid=1000,gid=1000 the
-# docker-compose.yml CIFS volume is mounted with, so the NAS share is owned by
-# the same user the app runs as. (Before v1.12.2 this ran as root.)
-RUN groupadd -g 1000 vidshelf && useradd -u 1000 -g 1000 -m -s /usr/sbin/nologin vidshelf
-
 # Copy application code
-COPY --chown=vidshelf:vidshelf . .
+COPY . .
 
 # Create download directories, plus the state directory. /app/data is
 # normally a mounted volume; creating it here means an unmounted run (plain
 # `docker run` with no -v) still starts cleanly instead of failing on the
-# first config write. Owned by the app user so that unmounted run can write.
-RUN mkdir -p downloads downloads/music_videos data && chown -R vidshelf:vidshelf downloads data /app
-
-USER vidshelf
+# first config write.
+#
+# Deliberately NO `USER` instruction and no chown. The container runs as root
+# with every capability dropped (docker-compose.yml: cap_drop ALL). That
+# combination is load-bearing: root WITHOUT CAP_DAC_OVERRIDE can only write to
+# paths root owns, so chown-ing /app/data to another uid makes it unwritable.
+# Going non-root was tried for v1.12.2 and rejected - see REFERENCE.md.
+RUN mkdir -p downloads downloads/music_videos data
 
 EXPOSE 5000
 

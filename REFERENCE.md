@@ -6175,3 +6175,75 @@ with an unchanged `VERSION` is expected, not a failed deploy.
 `{"status":"ok"}` without a session cookie.
 **If it regresses:** 404 means the container is still on 1.12.1 — check the
 sidebar version and `docker inspect vidshelf --format '{{.Config.Image}}'`.
+
+
+---
+
+## v1.12.3 — security hardening pass, and every open dependency alert
+
+Triggered by a read-only review plus the GitHub Security tab (about 30 open
+Dependabot alerts, several critical). Everything below was verified, not assumed.
+
+### Dependency alerts
+- **Pillow 12.3.0 to 13.0.0** closes about 29 alerts, including several critical.
+  Title-card rendering (`artwork_sync.generate_title_card`) is covered by the suite.
+- **certifi to 2026.10.18** (critical). urllib3 2.8.0, Werkzeug 3.1.9, idna 3.20,
+  click 8.5.0 and the GitHub Actions SHAs came from the open Dependabot PRs.
+- **bgutil plugin 1.3.1 to 2.0.2.** Not a blind bump: 2.0.0's notes disclose an RCE in
+  the *server* (default 0.0.0.0 bind). The `:latest` server image was already 2.0.2,
+  so the plugin was the lagging half. Plugin and server versions should move together.
+  The image's own CMD passes `--host 0.0.0.0` for container use, and the compose
+  service publishes no port, so it is reachable only on the compose network.
+- **Verified end to end** (throwaway network, pinned provider, `--cap-drop ALL`):
+  a real 1080p download (137+140, 84 MB) with a PO token minted by the provider.
+- The Dependabot PRs targeting `main` (#49, #50, #51, #54) duplicate the `dev` ones;
+  they close themselves once `main` carries the bump.
+
+### Code fixes
+- **CSRF** - `webauth.check_same_origin` (a `before_request`) refuses non-GET requests
+  whose `Origin`/`Referer` host differs from the request host (or is `null`). Header-less
+  requests (curl, scripts, the test client) pass: they are not browser CSRF. If a proxy
+  rewrites `Host`, every save 403s with "Cross-origin request refused" - set
+  `ALLOWED_ORIGINS`. **First thing to check** if saves suddenly fail behind a proxy.
+- **`/logout` is POST-only** (a GET could log you out from any page via an image tag).
+  The sidebar link is now a form button. Route inventory test updated.
+- **Plex token out of URLs** - `?X-Plex-Token=` was used for the library refresh and as
+  a 401 fallback; `requests` puts the full URL in exception text and those were logged.
+  Now header-only. Test: `test_plex_token_never_appears_in_a_request_url`.
+- **`video_id` validation** - `^[A-Za-z0-9_-]{11}$` in both download endpoints and in
+  `download_video`. Before, `mp4` matched unrelated files in the shared downloads folder
+  (the post-download match is a substring of the filename).
+- **`/api/config` POST** can no longer replace `_auth`/`_secret_key`; the server copy
+  wins. `_plex_client_id` still round-trips.
+- Docker `HEALTHCHECK` now hits `/healthz`.
+
+### Docker hardening - and the non-root change that was tried and rejected
+- Added `no-new-privileges`, pinned bgutil by digest (Dependabot's docker-compose
+  ecosystem now proposes bumps) and pinned Deno to v2.9.9.
+- **Non-root was built, tested and removed.** Two separate breakages, both found only
+  because it was tested against the real mounts instead of assumed:
+  1. Existing state files are root-owned and `config.json` is 0600, so a uid-1000
+     container cannot read them - an upgraded install would start with no config.
+  2. Worse, chown-ing `/app/data` to uid 1000 breaks the *root* container too: it has
+     `cap_drop: ALL`, so no `CAP_DAC_OVERRIDE`, so root can only write to paths root
+     owns. A fresh install failed with `PermissionError` on the first config write
+     (surfaced as a 500 from `POST /api/config`).
+  The deployed posture is root-with-no-capabilities. Do not revisit without an
+  entrypoint that fixes ownership first.
+
+### Left alone, deliberately
+- Port 5000 still binds all interfaces (it is a LAN app). Not changed.
+- Login lockout still keys on `remote_addr`; behind a proxy that is the proxy's IP.
+  Needs an opt-in trusted-proxy setting rather than a guess.
+- No Content-Security-Policy yet: about 130 `innerHTML` uses and inline scripts need
+  auditing first, and a wrong CSP blanks the UI.
+- Deno's `a.addOnDisposeCallback is not a function` warning during yt-dlp's JS
+  challenge solve appears in the *live* container too (Deno 2.9.9 + yt-dlp-ejs 0.8.0).
+  Downloads succeed; it is noise, not a regression.
+- `tests/test_state.py::test_migration_moves_state_without_losing_anything` fails when
+  the whole suite runs locally on Windows, on a clean tree too, and passes alone and in
+  CI. Order-dependent; not caused by this release.
+
+### How to verify
+A POST with a foreign `Origin` header and a valid session cookie returns 403;
+`curl -i localhost:5000/logout` returns 405; signing out from the sidebar still works.
