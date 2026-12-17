@@ -799,24 +799,53 @@
             }
         }
 
+        // POST a download request, understanding the server's duplicate answer (HTTP
+        // 409, `duplicate: true`). A video that is already queued or running is
+        // reported and left alone; one we already have offers "download it again
+        // anyway", which re-sends with force. Calls onAccepted(data) when a
+        // download was actually queued. Never awaits the confirm dialog, so the
+        // caller's button is re-enabled straight away.
+        async function postDownload(url, payload, onAccepted) {
+            const post = async function(body) {
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                return resp.json();
+            };
+            const data = await post(payload);
+            if (data.duplicate) {
+                if (!data.can_force) {
+                    showToast('ℹ️ ' + data.error, 'info');
+                    return;
+                }
+                showConfirmModal(data.error + '\n\nDownload it again anyway?', async function() {
+                    try {
+                        const again = await post(Object.assign({}, payload, { force: true }));
+                        if (again.success) { onAccepted(again); }
+                        else { showToast('❌ Error: ' + again.error, 'error'); }
+                    } catch (e) {
+                        showToast('❌ Download failed: ' + e.message, 'error');
+                    }
+                });
+                return;
+            }
+            if (data.success) { onAccepted(data); }
+            else { showToast('❌ Error: ' + data.error, 'error'); }
+        }
+
         async function downloadVideo(btn) {
             const videoId = btn.dataset.videoId;
             const channelUrl = btn.dataset.channelUrl;
             btn.disabled = true;
             try {
-                const resp = await fetch('/api/download', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ video_id: videoId, channel_url: channelUrl })
-                });
-                const data = await resp.json();
-                if (data.success) {
-                    showToast('✅ ' + data.message, 'success');
-                    loadDashboardStats();
-                    loadDownloads();
-                } else {
-                    showToast('❌ Error: ' + data.error, 'error');
-                }
+                await postDownload('/api/download', { video_id: videoId, channel_url: channelUrl },
+                    function(data) {
+                        showToast('✅ ' + data.message, 'success');
+                        loadDashboardStats();
+                        loadDownloads();
+                    });
             } catch (e) {
                 showToast('❌ Download failed: ' + e.message, 'error');
             } finally {
@@ -940,8 +969,9 @@
                 const resp = await fetchWithTimeout(`/api/downloads/${encodeURIComponent(id)}/retry`,
                                                     { method: 'POST' }, 15000);
                 const data = await resp.json();
-                showToast(data.success ? '↻ ' + data.message : '❌ ' + (data.error || 'Retry failed'),
-                          data.success ? 'success' : 'error');
+                showToast(data.success ? '↻ ' + data.message
+                              : (data.duplicate ? 'ℹ️ ' : '❌ ') + (data.error || 'Retry failed'),
+                          data.success ? 'success' : (data.duplicate ? 'info' : 'error'));
                 loadDownloads();
             } catch (e) {
                 showToast('❌ ' + describeFetchError(e), 'error');
@@ -1287,22 +1317,15 @@
             }
             btn.disabled = true;
             try {
-                const resp = await fetch('/api/music-videos/download', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
+                await postDownload('/api/music-videos/download', {
                         video_id: videoId,
                         title: title,
                         artist: musicVideoSearchArtist
-                    })
-                });
-                const data = await resp.json();
-                if (data.success) {
-                    showToast('✅ ' + data.message, 'success');
-                    loadDashboardStats();
-                } else {
-                    showToast('❌ Error: ' + data.error, 'error');
-                }
+                    },
+                    function(data) {
+                        showToast('✅ ' + data.message, 'success');
+                        loadDashboardStats();
+                    });
             } catch (e) {
                 showToast('❌ Download failed: ' + e.message, 'error');
             } finally {

@@ -18,6 +18,7 @@ Deliberately knows nothing about Flask, so blueprints can import it freely.
 """
 
 import os
+import re
 import threading
 import time
 
@@ -111,6 +112,15 @@ def _sweep_staging_dirs():
 
 
 _LIBRARY_SCAN_CACHE = {'at': 0.0, 'data': None}
+
+# YouTube ids found in filenames by the last completed scan (see known_video_ids).
+# Its own slot rather than a key inside 'data': 'data' is returned by jsonify, which
+# cannot serialise a set, and it is deliberately NOT cleared by
+# _invalidate_library_scan() -- a stale id set still answers "is this file on disk"
+# correctly for everything except the one download that triggered the invalidation,
+# which the tracker already covers.
+_KNOWN_IDS = {'ids': frozenset(), 'scanned': False}
+_VIDEO_ID_TAIL_RE = re.compile(r'-([A-Za-z0-9_-]{11})$')
 _LIBRARY_SCAN_TTL = 300  # seconds
 _LIBRARY_SCAN_LOCK = threading.Lock()
 
@@ -175,6 +185,7 @@ def _library_scan(force=False):
     per_artist = {}          # artist -> {'videos': n, 'bytes': n}
     per_month = {}           # 'YYYY-MM' -> n
     recent = []              # (mtime, artist, title, bytes)
+    found_ids = set()        # YouTube ids parsed from filenames, for dedupe.py
 
     for root in _gather_media_roots(config):
         root_abs = os.path.normpath(os.path.abspath(root))
@@ -191,6 +202,9 @@ def _library_scan(force=False):
 
                 total_bytes += stat.st_size
                 video_count += 1
+                id_match = _VIDEO_ID_TAIL_RE.search(os.path.splitext(name)[0])
+                if id_match:
+                    found_ids.add(id_match.group(1))
 
                 # Artist is the folder directly under the music root. Files
                 # elsewhere (channel destinations) still count toward totals but
@@ -252,7 +266,22 @@ def _library_scan(force=False):
 
     with _LIBRARY_SCAN_LOCK:
         _LIBRARY_SCAN_CACHE.update({'at': now, 'data': data})
+        _KNOWN_IDS.update({'ids': frozenset(found_ids), 'scanned': True})
     return data
+
+
+def known_video_ids():
+    """YouTube ids of video files seen on disk by the most recent library scan.
+
+    Never walks the media roots itself: the root is normally a CIFS mount, and this
+    is called on the download path. If no scan has completed yet it starts one in
+    the background and returns an empty set, so the very first call after a restart
+    falls back to the tracker alone instead of making a request wait on the NAS.
+    """
+    if not _KNOWN_IDS['scanned']:
+        _maybe_rescan_async()
+        return frozenset()
+    return _KNOWN_IDS['ids']
 
 
 _library_rescanning = False

@@ -71,7 +71,7 @@ class ChannelMonitor:
 
     def __init__(self, load_config, list_videos, list_downloaded, start_download,
                  queue_depth=None, free_space=None, run_retention=None,
-                 sleeper=None, clock=None):
+                 sleeper=None, clock=None, is_duplicate=None):
         self._load_config = load_config
         self._list_videos = list_videos          # (url, limit) -> [ {id, title}, ... ]
         self._list_downloaded = list_downloaded  # (url) -> set of video ids
@@ -79,6 +79,10 @@ class ChannelMonitor:
         self._queue_depth = queue_depth          # () -> int queued/in-flight
         self._free_space = free_space            # (path) -> bytes free, or None
         self._run_retention = run_retention      # () -> dict, or None
+        # () -> (video_id -> bool): is this video already held under ANY source, on
+        # disk, or being fetched? Called once per channel to build the predicate.
+        # Without it only the channel's own history is consulted.
+        self._is_duplicate = is_duplicate
         self._sleep = sleeper or time.sleep
         self._clock = clock or _now
 
@@ -220,10 +224,19 @@ class ChannelMonitor:
 
                 # One tracker read per channel rather than one per video.
                 already = self._list_downloaded(url) or set()
+                # The channel's own history is not the whole story: the same video
+                # may be filed under another channel or a music-video artist, exist
+                # on disk, or already be queued. Ask once per channel.
+                held_elsewhere = (self._is_duplicate() if self._is_duplicate
+                                  else (lambda _vid: False))
+
+                def _have(vid):
+                    return vid in already or held_elsewhere(vid)
+
                 # Everything in the (bounded) listing we don't already have —
                 # what the dashboard's "New Available" card reports.
                 entry['pending'] = sum(1 for v in videos
-                                       if v.get('id') and v['id'] not in already)
+                                       if v.get('id') and not _have(v['id']))
 
                 dest = channel.get('plex_media_path')
                 low, free = self._space_is_low(dest, settings)
@@ -238,9 +251,11 @@ class ChannelMonitor:
                     if entry['started'] >= settings['max_per_channel']:
                         break
                     vid = video.get('id')
-                    if not vid or vid in already:
+                    if not vid or _have(vid):
                         continue
                     self._start_download(video, channel)
+                    # A repeated id inside one listing must not be queued twice.
+                    already.add(vid)
                     entry['started'] += 1
                     total_started += 1
                 self._record_success(url)

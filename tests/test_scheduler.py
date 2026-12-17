@@ -31,7 +31,7 @@ import scheduler  # noqa: E402
 # --------------------------------------------------------------------- helpers
 def make_monitor(channels, videos_by_channel, downloaded=(), fail_on=(),
                  monitor_cfg=None, retention_cfg=None, queue_depth=None,
-                 free_space=None, retention_fn=None):
+                 free_space=None, retention_fn=None, is_duplicate=None):
     """Build a ChannelMonitor over fakes. Returns (monitor, started_list, counters)."""
     started = []
     downloaded = set(downloaded)
@@ -69,7 +69,7 @@ def make_monitor(channels, videos_by_channel, downloaded=(), fail_on=(),
     mon = scheduler.ChannelMonitor(
         load_config, list_videos, list_downloaded, start_download,
         queue_depth=queue_depth, free_space=free_space,
-        run_retention=_retention)
+        run_retention=_retention, is_duplicate=is_duplicate)
     return mon, started, counters
 
 
@@ -110,6 +110,36 @@ def test_mode_all_still_skips_downloaded_on_a_timer():
         downloaded=[('v1', CH_ALL['url']), ('v2', CH_ALL['url'])])
     mon.run_once()
     assert started == [], 'scheduler re-downloaded already-downloaded videos'
+
+
+def test_video_held_under_another_source_is_not_downloaded_again():
+    """The per-channel history only knows what was filed under THAT channel. The same
+    video held under another channel, a music-video artist, on disk, or already
+    queued looked new and was fetched again. is_duplicate closes that gap."""
+    held = {'v1', 'v3'}
+    calls = {'built': 0}
+
+    def is_duplicate():
+        calls['built'] += 1          # must be built once per channel, not per video
+        return lambda vid: vid in held
+
+    mon, started, counters = make_monitor(
+        [CH_NEW],
+        {CH_NEW['url']: [{'id': 'v1', 'title': '1'}, {'id': 'v2', 'title': '2'},
+                         {'id': 'v3', 'title': '3'}]},
+        is_duplicate=is_duplicate)
+    mon.run_once()
+    assert started == [('v2', CH_NEW['url'])], started
+    assert calls['built'] == 1, calls
+    assert mon.status()['last_results'][0]['pending'] == 1, \
+        '"new available" still counted videos we already hold elsewhere'
+
+
+def test_a_repeated_id_in_one_listing_is_queued_once():
+    mon, started, counters = make_monitor(
+        [CH_NEW], {CH_NEW['url']: [{'id': 'v1', 'title': 'a'}, {'id': 'v1', 'title': 'a'}]})
+    mon.run_once()
+    assert started == [('v1', CH_NEW['url'])], started
 
 
 def test_max_per_channel_is_respected():
