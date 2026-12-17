@@ -107,7 +107,7 @@ The Artists page mirrors what shows up in Plex: each tracked artist here becomes
 - Login throttling, security response headers, SSRF guarding on every endpoint that fetches a URL, hardened session cookies
 - Runs with **no added Linux capabilities** (`cap_drop: ALL`), and `config.json` is written owner-only
 - The Plex token is never sent to the browser — the interface only needs to know whether one is set
-- **Every endpoint requires a login**, and the test suite enforces it: an endpoint must refuse an anonymous caller before it validates anything else, across both GET and POST
+- **Every endpoint requires a login except a short, test-pinned list of public ones** (`/login`, `/logout`, static files, the favicon, and `/healthz`). The test suite enforces it: any other endpoint must refuse an anonymous caller before it validates anything else, across both GET and POST
 
 ---
 
@@ -420,6 +420,15 @@ Three things worth knowing:
 ---
 
 ## API Endpoints
+
+<details>
+<summary>Health check</summary>
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/healthz` | GET | Unauthenticated liveness probe for load balancers and uptime monitors. Returns `200 {"status": "ok"}` as soon as the app is up. Touches no config, disk or network, so it says the web server is responding — not that downloads or the NAS mount are healthy. |
+
+</details>
 
 <details>
 <summary>Channel &amp; download management</summary>
