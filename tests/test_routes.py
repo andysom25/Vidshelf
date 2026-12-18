@@ -723,6 +723,7 @@ EXPECTED_ROUTES = {
     ('/api/system/update-check', 'POST'),
     ('/api/system/version', 'GET'),
     ('/api/duplicates/apply', 'POST'),
+    ('/api/overview/status', 'GET'),
     ('/api/duplicates/plan', 'GET'),
     ('/dashboard', 'GET'),
     ('/favicon.ico', 'GET'),
@@ -1130,6 +1131,16 @@ def test_duplicate_cleanup_notices_when_the_library_changed_after_the_preview():
         app_module._gather_media_roots = original
         shutil.rmtree(root, ignore_errors=True)
 
+
+
+def test_overview_status_is_cheap_and_shaped_for_the_overview_page():
+    client = _client(authenticated=True)
+    body = client.get('/api/overview/status').get_json()
+    assert set(body['downloads']) == {'active', 'queued', 'failed'}
+    assert all(isinstance(v, int) for v in body['downloads'].values())
+    assert 'enabled' in body['monitor'] and 'last_run' in body['monitor']
+    assert body['update']['available'] in (True, False)
+    assert _client(authenticated=False).get('/api/overview/status').status_code in (302, 401)
 
 
 def main():

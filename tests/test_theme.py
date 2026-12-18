@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = [
     'static/css/dashboard.css',
     'static/js/dashboard.js',
-    'static/js/theme.js',
+    'static/js/shell.js',
     'templates/dashboard.html',
     'templates/login.html',
 ]
@@ -40,7 +40,7 @@ def _problems():
                 out.append(f'{rel}:{n}: hard-coded colour {m.group(0)}')
             for m in RGBA.finditer(line):
                 # Black shadows and scrims are the same in both themes.
-                if re.match(r'rgba?\(\s*0\s*,\s*0\s*,\s*0', line[m.start():]):
+                if re.match(r'rgba?\(\s*0[\s,]+0[\s,]+0', line[m.start():]):
                     continue
                 out.append(f'{rel}:{n}: raw rgb()/rgba() colour; use a token')
     return out
@@ -80,6 +80,34 @@ def test_every_used_token_is_defined():
     css_local = set(re.findall(r'(--[a-z0-9-]+)\s*:', open(os.path.join(ROOT, 'static/css/dashboard.css'), encoding='utf-8').read()))
     missing = [m for m in missing if m not in css_local]
     assert not missing, f'tokens used but never defined: {missing}'
+
+
+def test_icons_are_svg_not_emoji():
+    """Emoji render differently on every OS and ignore the theme; icons come from
+    templates/_icons.svg. Typographic arrows and ellipses are fine."""
+    pictograph = re.compile(
+        '[' + chr(0x1F000) + '-' + chr(0x1FAFF) + chr(0x2600) + '-' + chr(0x27BF) + chr(0x2B50) + chr(0x2B1B) + chr(0x2B1C) + ']')
+    bad = []
+    for rel in FILES:
+        path = os.path.join(ROOT, rel)
+        if os.path.exists(path):
+            for n, line in enumerate(open(path, encoding='utf-8'), 1):
+                if pictograph.search(line):
+                    bad.append(f'{rel}:{n}: {line.strip()[:80]}')
+    assert not bad, chr(10) + chr(10).join(bad[:20])
+
+
+def test_every_icon_used_exists_in_the_sprite():
+    sprite = open(os.path.join(ROOT, 'templates/_icons.svg'), encoding='utf-8').read()
+    defined = set(re.findall(r'<symbol id="(i-[a-z0-9-]+)"', sprite))
+    used = set()
+    for rel in FILES:
+        path = os.path.join(ROOT, rel)
+        if os.path.exists(path):
+            used |= set(re.findall(r'href="?#(i-[a-z0-9-]+)', open(path, encoding='utf-8').read()))
+            used |= set(re.findall(r"'(i-[a-z0-9-]+)'", open(path, encoding='utf-8').read()))
+    missing = sorted(u for u in used if u not in defined)
+    assert not missing, f'icons used but not in templates/_icons.svg: {missing}'
 
 
 def main():

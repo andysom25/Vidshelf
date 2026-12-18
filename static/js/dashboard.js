@@ -565,10 +565,17 @@
             }
 
             let rows = collectionsRow + artworkRow;
+            // Surfaced on the Overview's "needs attention" strip too (shell.js).
+            if (window.setAttention) {
+                setAttention('artwork', missingArt > 0 ? {
+                    text: `${missingArt} artist${missingArt === 1 ? '' : 's'} missing artwork`,
+                    href: '#artists', level: 'warn',
+                } : null);
+            }
             if (missingArt > 0) {
                 rows += '<div style="margin-top:12px;">'
                       + `<button class="btn btn-sm btn-primary" onclick="navigateTo('artists')">`
-                      + `Review ${missingArt} artist${missingArt === 1 ? '' : 's'} →</button></div>`;
+                      + `Review ${missingArt} artist${missingArt === 1 ? '' : 's'} <svg class=i><use href=#i-arrow-right /></svg></button></div>`;
             }
             setHtmlIfChanged(host, rows);
         }
@@ -2687,6 +2694,7 @@ async function findPlexLibraries() {
             const policy = document.getElementById('duplicates-policy').value;
             btn.disabled = true;
             duplicatesPlanId = null;
+            setFlowStep('duplicates-steps', 1);
             out.innerHTML = '<div class="loading" style="padding:12px;"><div class="spinner" style="width:20px;height:20px;"></div></div>';
             try {
                 const resp = await fetchWithTimeout('/api/duplicates/plan?policy=' + encodeURIComponent(policy), {}, 120000);
@@ -2708,6 +2716,7 @@ async function findPlexLibraries() {
                     return;
                 }
                 duplicatesPlanId = p.plan_id;
+                setFlowStep('duplicates-steps', 2);
                 const gb = (p.total_bytes / (1024 ** 3)).toFixed(2);
                 let html = warn + `<div style="margin-bottom:10px;">Found <strong>${p.duplicate_groups}</strong> video(s) saved more than once. `
                     + `Removing <strong>${p.candidate_count}</strong> extra cop${p.candidate_count === 1 ? 'y' : 'ies'} would free <strong>${gb} GB</strong>.`
@@ -2768,6 +2777,7 @@ async function findPlexLibraries() {
                         }
                         out.innerHTML = html;
                         duplicatesPlanId = null;
+                        setFlowStep('duplicates-steps', 1);
                         showToast(`Freed ${gb} GB`, 'success');
                         loadDashboardStats();
                     } catch (e) {
@@ -2775,6 +2785,15 @@ async function findPlexLibraries() {
                     }
                 }
             );
+        }
+
+        // The Scan / Review / Delete indicator on the two tools that delete files.
+        function setFlowStep(id, step) {
+            const items = document.querySelectorAll('#' + id + ' li');
+            items.forEach((li, i) => {
+                li.classList.toggle('on', i + 1 === step);
+                li.classList.toggle('done', i + 1 < step);
+            });
         }
 
         // ---------- System Health ----------

@@ -19,30 +19,34 @@
         <div class="sidebar-header">
             <h2>Vidshelf</h2>
         </div>
-        <nav class="sidebar-nav">
-            <a href="#" class="active" data-page="dashboard">
-                <span class="icon"><svg class="i"><use href="#i-grid"/></svg></span> Dashboard
+        <nav class="sidebar-nav" aria-label="Main">
+            <div class="sidebar-section-label">Library</div>
+            <a href="#overview" class="active" data-page="dashboard">
+                <span class="icon"><svg class="i"><use href="#i-grid"/></svg></span> Overview
             </a>
-            <a href="#" data-page="channels">
+            <a href="#artists" data-page="artists">
+                <span class="icon"><svg class="i"><use href="#i-mic"/></svg></span> Artists
+            </a>
+            <a href="#music-videos" data-page="music-videos">
+                <span class="icon"><svg class="i"><use href="#i-music"/></svg></span> Music Videos
+            </a>
+            <div class="sidebar-section-label">Acquire</div>
+            <a href="#channels" data-page="channels">
                 <span class="icon"><svg class="i"><use href="#i-tv"/></svg></span> Channels
             </a>
-            <a href="#" data-page="downloads">
+            <a href="#downloads" data-page="downloads">
                 <span class="icon"><svg class="i"><use href="#i-download"/></svg></span> Downloads
             </a>
-<a href="#" data-page="music-videos">
-    <span class="icon"><svg class="i"><use href="#i-music"/></svg></span> Music Videos
-</a>
-<a href="#" data-page="artists">
-    <span class="icon"><svg class="i"><use href="#i-mic"/></svg></span> Artists
-</a>
-<div class="sidebar-section-label">Tools</div>
-<a href="#" data-page="create-collection" id="create-collection-link">
-    <span class="icon"><svg class="i"><use href="#i-layers"/></svg></span> Create Plex Collection
-</a>
-<a href="#" data-page="swap-art" id="swap-art-link">
-    <span class="icon"><svg class="i"><use href="#i-image"/></svg></span> Swap Artwork
-</a>
-            <a href="#" data-page="settings">
+            <div class="sidebar-section-label">Plex tools</div>
+            <a href="#create-collection" data-page="create-collection" id="create-collection-link">
+                <span class="icon"><svg class="i"><use href="#i-layers"/></svg></span> Create Collection
+            </a>
+            <a href="#swap-art" data-page="swap-art" id="swap-art-link">
+                <span class="icon"><svg class="i"><use href="#i-image"/></svg></span> Swap Artwork
+            </a>
+        </nav>
+        <nav class="sidebar-nav sidebar-nav-foot" aria-label="Settings">
+            <a href="#settings" data-page="settings">
                 <span class="icon"><svg class="i"><use href="#i-sliders"/></svg></span> Settings
             </a>
         </nav>
@@ -50,6 +54,11 @@
             <div class="user-info">
                 <div class="avatar">{{ username[0].upper() }}</div>
                 <span class="username">{{ username }}</span>
+            </div>
+            <div class="theme-switch" id="theme-switch" role="group" aria-label="Colour theme">
+                <button type="button" data-theme-choice="light" title="Light" aria-label="Light theme"><svg class="i"><use href="#i-sun"/></svg></button>
+                <button type="button" data-theme-choice="system" title="Match system" aria-label="Match system theme"><svg class="i"><use href="#i-monitor"/></svg></button>
+                <button type="button" data-theme-choice="dark" title="Dark" aria-label="Dark theme"><svg class="i"><use href="#i-moon"/></svg></button>
             </div>
             <form method="post" action="{{ url_for('logout') }}" class="logout-form"><button type="submit" class="btn-logout">Sign Out</button></form>
             <div class="version-badge">
@@ -74,9 +83,14 @@
         <!-- Dashboard Page -->
         <div id="page-dashboard" class="page active">
             <div class="page-header">
-                <h1>Dashboard</h1>
-                <p>Overview of your YouTube media automation</p>
+                <h1>Overview</h1>
+                <p>Your library, and anything that needs you</p>
             </div>
+
+            <!-- Filled by shell.js from /api/overview/status and the library scan.
+                 Empty (and hidden) when nothing needs attention. -->
+            <div id="attention-strip" class="attention-strip" hidden></div>
+            <div id="activity-line" class="activity-line" hidden></div>
 
             <div id="getting-started-card" style="display:none;background:rgb(var(--accent-rgb) / 0.06);border:1px solid rgb(var(--accent-rgb) / 0.2);border-radius:10px;padding:18px 20px;margin-bottom:20px;position:relative;">
                 <button onclick="dismissGettingStarted()" title="Dismiss" style="position:absolute;top:12px;right:14px;background:none;border:none;color:var(--text-muted);font-size:1.1em;cursor:pointer;line-height:1;"><svg class="i"><use href="#i-x"/></svg></button>
@@ -100,22 +114,18 @@
                  previously shown four numbers that all read 0 or "--". -->
             <div class="stats-grid">
                 <div class="stat-card" onclick="navigateTo('artists')">
-                    <div class="stat-icon"><svg class="i"><use href="#i-mic"/></svg></div>
                     <div class="stat-label">Artists</div>
                     <div class="stat-value" id="stat-artists">--</div>
                 </div>
                 <div class="stat-card" onclick="navigateTo('artists')">
-                    <div class="stat-icon"><svg class="i"><use href="#i-film"/></svg></div>
                     <div class="stat-label">Videos</div>
                     <div class="stat-value" id="stat-library-videos">--</div>
                 </div>
                 <div class="stat-card" onclick="navigateTo('artists')">
-                    <div class="stat-icon"><svg class="i"><use href="#i-drive"/></svg></div>
                     <div class="stat-label">Library Size</div>
                     <div class="stat-value" id="stat-disk">--</div>
                 </div>
                 <div class="stat-card" onclick="navigateTo('downloads')">
-                    <div class="stat-icon"><svg class="i"><use href="#i-sparkles"/></svg></div>
                     <div class="stat-label">Added (30 days)
                         <!-- The caveat matters enough to surface. Vidshelf has
                              never recorded download timestamps — the tracker
@@ -169,17 +179,14 @@
                 <h3 class="dash-section-title">Channel monitoring</h3>
                 <div class="stats-grid">
                     <div class="stat-card" onclick="navigateTo('channels')">
-                        <div class="stat-icon"><svg class="i"><use href="#i-tv"/></svg></div>
                         <div class="stat-label">Monitored Channels</div>
                         <div class="stat-value" id="stat-channels">--</div>
                     </div>
                     <div class="stat-card" onclick="navigateTo('channels')">
-                        <div class="stat-icon"><svg class="i"><use href="#i-sparkles"/></svg></div>
                         <div class="stat-label">New Available</div>
                         <div class="stat-value" id="stat-videos">--</div>
                     </div>
                     <div class="stat-card" onclick="navigateTo('downloads')">
-                        <div class="stat-icon"><svg class="i"><use href="#i-download"/></svg></div>
                         <div class="stat-label">Downloads</div>
                         <div class="stat-value" id="stat-downloads">0</div>
                     </div>
@@ -335,8 +342,19 @@
                 <p>Manage your Vidshelf configuration</p>
             </div>
 
+            
+            <div class="settings-layout">
+            <nav class="settings-nav" id="settings-nav" aria-label="Settings sections">
+                <button type="button" data-group="library"><svg class="i"><use href="#i-folder"/></svg><span><b>Library</b><small>Paths, video format</small></span></button>
+                <button type="button" data-group="plex"><svg class="i"><use href="#i-plug"/></svg><span><b>Plex</b><small>Connection, collections</small></span></button>
+                <button type="button" data-group="automation"><svg class="i"><use href="#i-clock"/></svg><span><b>Automation</b><small>Monitoring, notifications</small></span></button>
+                <button type="button" data-group="maintenance"><svg class="i"><use href="#i-broom"/></svg><span><b>Maintenance</b><small>Retention, duplicates, history</small></span></button>
+                <button type="button" data-group="account"><svg class="i"><use href="#i-user"/></svg><span><b>Account</b><small>Password</small></span></button>
+                <button type="button" data-group="system"><svg class="i"><use href="#i-monitor"/></svg><span><b>System</b><small>Health, info, raw config</small></span></button>
+            </nav>
+            <div class="settings-body">
             <!-- Change Password -->
-            <div class="section">
+            <div class="section" data-settings-group="account">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-key"/></svg> Change Password</h3>
                 </div>
@@ -358,7 +376,7 @@
             </div>
 
             <!-- Plex Base Path -->
-            <div class="section">
+            <div class="section" data-settings-group="library">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-folder-open"/></svg> Plex Media Base Path</h3>
                 </div>
@@ -381,7 +399,7 @@
             </div>
 
             <!-- Music Video Plex Path -->
-            <div class="section">
+            <div class="section" data-settings-group="library">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-music"/></svg> Music Video Plex Path</h3>
                 </div>
@@ -405,7 +423,7 @@
             </div>
 
             <!-- Plex Configuration -->
-            <div class="section" id="plex-settings-section">
+            <div class="section" id="plex-settings-section" data-settings-group="plex">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-film"/></svg> Plex Integration</h3>
                 </div>
@@ -509,7 +527,7 @@
             </div>
 
             <!-- Video Format Compatibility -->
-            <div class="section">
+            <div class="section" data-settings-group="library">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-film"/></svg> Video Format Compatibility</h3>
                 </div>
@@ -543,7 +561,7 @@
             </div>
 
             <!-- System Health -->
-            <div class="section">
+            <div class="section" data-settings-group="system">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-activity"/></svg> System Health</h3>
                 </div>
@@ -574,7 +592,7 @@
             </div>
 
             <!-- Automatic Channel Monitoring -->
-            <div class="section">
+            <div class="section" data-settings-group="automation">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-clock"/></svg> Automatic Channel Monitoring</h3>
                 </div>
@@ -628,7 +646,7 @@
             </div>
 
             <!-- Notifications -->
-            <div class="section">
+            <div class="section" data-settings-group="automation">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-bell"/></svg> Notifications</h3>
                 </div>
@@ -684,16 +702,15 @@
             </div>
 
             <!-- Storage Retention -->
-            <div class="section">
+            <div class="section" data-settings-group="maintenance">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-broom"/></svg> Storage Retention</h3>
+                    <span class="pill pill-danger">Deletes files</span>
                 </div>
                 <p class="text-muted mb-12">
-                    Deletes the oldest videos once an artist folder holds more than you
-                    want to keep. <strong>This is the only feature that deletes media</strong>,
-                    so it's off by default and always previews first.
-                    Pruned videos are <em>not</em> re-downloaded — their download history is
-                    kept on purpose, so automatic checks won't fetch them again.
+                    Deletes the oldest videos once an artist folder holds more than you want
+                    to keep. Off by default, and it always previews first. Pruned videos are
+                    not downloaded again.
                 </p>
                 <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;">
                     <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
@@ -715,11 +732,9 @@
                     <span>
                         <span style="font-weight:500;">Automatically prune after each check</span>
                         <span class="text-muted" style="display:block;font-size:0.85em;margin-top:2px;">
-                            Runs a sweep after every automatic channel check, with no
-                            preview and no confirmation. This is a second opt-in on top of
-                            <em>Enable retention</em> — deliberately separate, so upgrading
-                            never starts deleting media by surprise. Preview the plan above
-                            at least once before turning this on.
+                            Runs after every automatic channel check, with no preview and no
+                            confirmation. A separate opt-in on top of Enable retention;
+                            preview the plan at least once first.
                         </span>
                     </span>
                 </label>
@@ -727,18 +742,19 @@
             </div>
 
             <!-- Duplicate files -->
-            <div class="section">
+            <div class="section" data-settings-group="maintenance">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-copy"/></svg> Duplicate Videos</h3>
+                    <span class="pill pill-danger">Deletes files</span>
                 </div>
                 <p class="text-muted mb-12">
-                    Finds the <em>same YouTube video</em> saved more than once, whether in two
-                    artist folders, two channels, or twice in one folder, and removes the extra
-                    copies. Two files only count as the same video when the video id in their
-                    filename matches; similar titles never do. One copy of every video is always
-                    kept, and you see exactly which before anything is deleted. Download history
-                    is left alone, so a removed copy is not downloaded again.
+                    Finds the same YouTube video saved more than once and removes the extra
+                    copies. It matches on the video id in the filename, never on the title.
+                    One copy is always kept, and you review the list before anything is deleted.
                 </p>
+                <ol class="flow-steps" id="duplicates-steps" aria-label="Progress">
+                    <li class="on">Scan</li><li>Review</li><li>Delete</li>
+                </ol>
                 <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;">
                     <div class="form-group" style="margin:0;">
                         <label for="duplicates-policy">Which copy to keep</label>
@@ -756,7 +772,7 @@
             </div>
 
             <!-- Download History -->
-            <div class="section">
+            <div class="section" data-settings-group="maintenance">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-inbox"/></svg> Download History</h3>
                 </div>
@@ -769,7 +785,7 @@
             </div>
 
             <!-- System Info -->
-            <div class="section">
+            <div class="section" data-settings-group="system">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-monitor"/></svg> System Info</h3>
                 </div>
@@ -780,7 +796,7 @@
             </div>
 
             <!-- Raw Config -->
-            <div class="section">
+            <div class="section" data-settings-group="system">
                 <div class="section-header">
                     <h3><svg class="i"><use href="#i-sliders"/></svg> Raw Configuration</h3>
                 </div>
@@ -788,6 +804,8 @@
                     <div class="spinner"></div>
                     <p>Loading configuration...</p>
                 </div>
+            </div>
+            </div>
             </div>
 </div>
         <!-- Swap Artwork Page -->
@@ -924,6 +942,14 @@
     <!-- Toast Container -->
     <div id="toast-container" aria-live="polite" aria-atomic="false"></div>
 
+    <nav class="tabbar" id="tabbar" aria-label="Quick navigation">
+        <a href="#overview" data-page="dashboard"><svg class="i"><use href="#i-grid"/></svg><span>Overview</span></a>
+        <a href="#artists" data-page="artists"><svg class="i"><use href="#i-mic"/></svg><span>Artists</span></a>
+        <a href="#channels" data-page="channels"><svg class="i"><use href="#i-tv"/></svg><span>Channels</span></a>
+        <a href="#downloads" data-page="downloads"><svg class="i"><use href="#i-download"/></svg><span>Downloads</span></a>
+        <button type="button" onclick="toggleSidebar()"><svg class="i"><use href="#i-more"/></svg><span>More</span></button>
+    </nav>
     <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/shell.js') }}"></script>
 </body>
 </html>

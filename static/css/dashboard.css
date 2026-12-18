@@ -957,3 +957,247 @@ button.btn-logout { cursor: pointer; font-family: inherit; }
 .dash-health:last-of-type { border-bottom: none; }
 .dash-health-ok { color: var(--ok-text); }
 .dash-health-warn { color: var(--warn-text); }
+
+/* ======================================================================
+   v2.0.0 shell: sidebar footer nav, settings sub-navigation, attention
+   strip, activity line, compact stat tiles, theme switch, mobile tab bar.
+   ====================================================================== */
+
+.sidebar-nav { overflow-y: auto; }
+.sidebar-nav-foot {
+    flex: none;
+    padding: 4px 0 8px;
+    border-top: 1px solid rgb(var(--ov) / 0.06);
+}
+.sidebar-nav a:focus-visible { outline-offset: -2px; }
+
+.theme-switch {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    margin-bottom: 10px;
+    background: rgb(var(--ov) / 0.06);
+    border-radius: 8px;
+}
+.theme-switch button {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    padding: 6px 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+.theme-switch button:hover { color: var(--text-strong); }
+.theme-switch button.active {
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+/* Compact stat tiles: the icons are gone, so the tiles can be about a third shorter. */
+.stats-grid { gap: 14px; margin-bottom: 20px; }
+.stat-card { padding: 14px 18px; border-radius: 10px; }
+.stat-card .stat-label { margin-bottom: 4px; font-size: 0.75em; }
+.stat-card .stat-value { font-size: 1.6em; }
+
+/* Needs attention */
+.attention-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    border-radius: 10px;
+    background: rgb(var(--warn-rgb) / 0.1);
+    border: 1px solid rgb(var(--warn-rgb) / 0.3);
+}
+.attention-strip[hidden], .activity-line[hidden] { display: none; }
+.attention-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8em;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--warn-text);
+}
+.attention-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 0.85em;
+    text-decoration: none;
+    color: var(--text);
+    background: rgb(var(--ov) / 0.06);
+    border: 1px solid rgb(var(--ov) / 0.12);
+}
+.chip:hover { background: rgb(var(--ov) / 0.12); }
+.chip-warn { color: var(--warn-text); border-color: rgb(var(--warn-rgb) / 0.4); }
+.chip-bad { color: var(--danger-text); border-color: rgb(var(--danger-rgb) / 0.4); }
+.chip-info { color: var(--info-text); border-color: rgb(var(--info-rgb) / 0.4); }
+
+/* Activity line */
+.activity-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 9px 14px;
+    margin-bottom: 20px;
+    font-size: 0.88em;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid rgb(var(--ov) / 0.06);
+    border-radius: 10px;
+}
+.activity-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+.activity-dot.busy { background: var(--ok-text); box-shadow: 0 0 0 3px rgb(var(--ok-rgb) / 0.2); }
+.activity-main { color: var(--text); font-weight: 500; }
+.activity-link { margin-left: auto; color: var(--accent); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; }
+.activity-link:hover { text-decoration: underline; }
+
+/* Settings: a sub-navigation beside the content, one group at a time */
+.settings-layout {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+.settings-nav {
+    position: sticky;
+    top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.settings-nav button {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    text-align: left;
+    font: inherit;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.settings-nav button .i { margin-top: 2px; }
+.settings-nav button b { display: block; font-weight: 600; color: var(--text); font-size: 0.92em; }
+.settings-nav button small { display: block; font-size: 0.78em; color: var(--text-faint); margin-top: 1px; }
+.settings-nav button:hover { background: rgb(var(--ov) / 0.05); }
+.settings-nav button.active {
+    background: rgb(var(--accent-rgb) / 0.1);
+    border-color: rgb(var(--accent-rgb) / 0.25);
+    color: var(--accent);
+}
+.settings-nav button.active b { color: var(--text-strong); }
+.settings-body { min-width: 0; }
+.settings-body .section { margin-bottom: 20px; }
+.group-hidden { display: none !important; }
+
+/* Anything that deletes files wears the same flag and the same three-step indicator. */
+.pill {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 99px;
+    font-size: 0.72em;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+.pill-danger {
+    color: var(--danger-text);
+    background: rgb(var(--danger-rgb) / 0.12);
+    border: 1px solid rgb(var(--danger-rgb) / 0.3);
+}
+.section-header { gap: 12px; justify-content: flex-start; }
+.section-header > div:last-child:not(:first-child) { margin-left: auto; }
+.flow-steps {
+    display: flex;
+    gap: 6px;
+    list-style: none;
+    margin: 0 0 14px;
+    padding: 0;
+    counter-reset: step;
+    font-size: 0.82em;
+    color: var(--text-faint);
+}
+.flow-steps li { display: flex; align-items: center; gap: 6px; }
+.flow-steps li::before {
+    counter-increment: step;
+    content: counter(step);
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 0.85em;
+    font-weight: 600;
+    background: rgb(var(--ov) / 0.08);
+}
+.flow-steps li:not(:last-child)::after {
+    content: "";
+    width: 18px;
+    height: 1px;
+    margin-left: 6px;
+    background: rgb(var(--ov) / 0.2);
+}
+.flow-steps li.on { color: var(--text-strong); font-weight: 600; }
+.flow-steps li.on::before { background: var(--accent); color: var(--on-accent); }
+.flow-steps li.done::before { background: rgb(var(--ok-rgb) / 0.25); color: var(--ok-text); content: "\2713"; }
+
+/* Mobile tab bar */
+.tabbar { display: none; }
+@media (max-width: 768px) {
+    .mobile-nav-toggle { display: none; }
+    .main-content { padding-top: 20px; padding-bottom: 84px; }
+    .tabbar {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 80;
+        padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+        background: var(--surface);
+        border-top: 1px solid rgb(var(--ov) / 0.1);
+    }
+    .tabbar a, .tabbar button {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 6px 2px;
+        font: inherit;
+        font-size: 0.68em;
+        color: var(--text-muted);
+        text-decoration: none;
+        background: transparent;
+        border: 0;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+    .tabbar .i { width: 1.6em; height: 1.6em; }
+    .tabbar a.active { color: var(--accent); }
+    .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .settings-nav {
+        position: static;
+        flex-direction: row;
+        gap: 6px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+    }
+    .settings-nav button { flex: none; padding: 8px 12px; align-items: center; }
+    .settings-nav button small { display: none; }
+    .settings-nav button .i { margin-top: 0; }
+}
