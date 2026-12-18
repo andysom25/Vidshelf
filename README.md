@@ -406,6 +406,25 @@ can mean the file has since been pruned.
 The library check reads the last library scan rather than walking your NAS, so right
 after a restart it falls back to download history alone until the first scan completes.
 
+### Cleaning up duplicates you already have
+
+**Settings → Duplicate Videos** finds the same video saved more than once (two artist
+folders, two channels, or twice in one folder) and removes the extra copies.
+
+- Two files are the same video only when the **YouTube id in the filename** matches
+  (`Title-<id>.mp4`, the name Vidshelf writes). Similar titles never count, and files
+  without an id are left alone.
+- **Scan** first. It shows, for every video, which copy is kept and which would be
+  removed, with sizes and dates. Nothing is deleted until you confirm, and the delete only
+  goes through if the library hasn't changed since you looked.
+- **One copy always survives.** You choose which: the **oldest** (the original, which is
+  the one Plex has watch history and artwork attached to), the newest, or the largest
+  file. Pick *newest* or *largest* if conversion rewrote the original in place and made it
+  look newer.
+- Download history is untouched, so a removed copy is not downloaded again.
+- A folder that looks unmounted is skipped rather than scanned, as with retention. Each
+  delete is capped at 200 files; scan again to continue.
+
 ---
 
 ## Usage
@@ -535,6 +554,8 @@ Three things worth knowing:
 | `/api/retention/config` | POST | `{enabled, keep_last_per_artist}` |
 | `/api/retention/plan` | GET | Dry run — what a sweep would delete. Deletes nothing |
 | `/api/retention/apply` | POST | `{"confirm": "DELETE"}` — actually deletes |
+| `/api/duplicates/plan` | GET | `?policy=oldest\|newest\|largest` — dry run: which duplicate copies would be removed and which kept. Deletes nothing |
+| `/api/duplicates/apply` | POST | `{"confirm": "DELETE", "plan_id", "policy"}` — removes the duplicates from the preview; `409` if the library changed since that preview |
 | `/api/config` | GET/POST | Raw config access (internal keys stripped) |
 | `/api/password` | POST | Change admin password |
 | `/api/plex-base-path` | GET/POST | Get/set Plex base path |

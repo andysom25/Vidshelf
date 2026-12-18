@@ -6311,3 +6311,51 @@ tests in `tests/test_scheduler.py`.
 **If it regresses (a duplicate gets through):** check which path queued it — every one must
 go through `dedupe.queue_unless_duplicate`; a new route that calls `queue_download` directly
 bypasses all of this. `grep -n "queue_download(" app.py` should find nothing.
+
+
+---
+
+## v1.14.0 — cleaning up duplicates that already exist (Settings -> Duplicate Videos)
+
+v1.13.0's `dedupe.py` stops NEW duplicates. This is the matching cleanup for the ones already
+on disk, requested straight after. `duplicates.py` + `/api/duplicates/plan` (GET, dry run) and
+`/api/duplicates/apply` (POST). It is the second thing in the app that deletes media, so it
+copies retention.py's safety shape on purpose.
+
+**What counts as a duplicate:** the same 11-char YouTube id at the end of the filename stem
+(`Title-<id>.mp4`, which is what yt-dlp is told to write). Nothing else. Similar titles and
+files with no id are never candidates -- a name match proves nothing, and deleting on a guess
+is the one failure here that cannot be undone.
+
+**Safety rules (each has a test in `tests/test_duplicates.py`):**
+- One copy of every video always survives; `apply()` re-checks the keeper is still on disk
+  immediately before each delete and skips otherwise.
+- The same physical file reached twice is not a duplicate: overlapping roots (a channel folder
+  inside `plex_base_path`) and hard links are collapsed by realpath/inode first. Without this,
+  "delete the extra" would delete the only copy.
+- A root with no artist folders (looks unmounted -- the CIFS decoy-volume incident) or that
+  can't be read is skipped, not swept. One bad root doesn't stop a healthy one.
+- `plan_id` = hash of exactly which files would go and which survive. The UI sends it back
+  with the delete; the server re-plans and refuses (HTTP 409 `stale`) if it differs, so what is
+  deleted is always what the person was shown. `confirm: "DELETE"` is also required.
+- Capped at 200 deletions per apply (same figure as retention); the response says how many
+  `remaining` and the next scan picks them up.
+- The download tracker is never edited (same reasoning as retention: the monitor would just
+  fetch it again). A test asserts the module never mentions it.
+
+**Which copy survives -- a real decision, not a default:** `oldest` keeps the earliest mtime
+because the original is what Plex has watch history/collections/artwork attached to. That rule
+is wrong when conversion or retention rewrote the original in place (new mtime), so `newest`
+and `largest` are selectable, and the preview names both files so a person checks it.
+
+**Also done:** deleting calls `library._invalidate_library_scan()` and a best-effort Plex
+refresh; the CI workflow now runs `tests/test_duplicates.py` (CI lists test files explicitly, so
+a new test file that isn't added there silently never runs); `settings.png` was recaptured --
+the previous one was still the v1.5.1 UI.
+
+**How to verify:** put the same `-<id>.mp4` in two artist folders, Settings -> Scan: both are
+listed, one marked keep. Delete -> the other is gone, artwork and unrelated videos are not.
+
+**If it deletes something it shouldn't:** check the ids first. The filename tail regex is
+`library._VIDEO_ID_TAIL_RE`, shared with the on-disk check in dedupe.py; a change there changes
+what both consider "the same video".
