@@ -24,6 +24,7 @@ re-exports the names it used to own, so nothing outside had to move.
 """
 
 import re
+import unicodedata
 
 # ---------------------------------------------------------------------------
 # Folder name <-> artist name
@@ -153,6 +154,94 @@ def normalize_artist_prefix(title, canonical_names):
         if title.lower().startswith(prefix.lower()) and not title.startswith(prefix):
             return name + title[len(name):]
     return title
+
+
+# ---------------------------------------------------------------------------
+# Re-titling a video that already exists
+# ---------------------------------------------------------------------------
+#
+# build_music_video_title() below runs at download time, when the artist is known
+# and the raw upload title is fresh. These helpers do the same job for a video that
+# is already in Plex under a title that does not start with "Artist - ", which is the
+# one thing every smart collection and title card keys on. They work from the
+# filename (what yt-dlp wrote) rather than Plex's title, because the Plex title is
+# the part that is wrong: "Nirvana in Bloom PbgKEjNBHqM", "Metallica： Sad But True".
+
+# Separators an uploader puts between artist and song. Includes the full-width colon
+# (U+FF1A) that yt-dlp substitutes for ':' in filenames and that "Artist: Song"
+# uploads therefore arrive with.
+_ARTIST_SEPARATORS = ' -\u2013\u2014:\uff1a.,'
+
+
+def _fold(text):
+    """Comparison form: accents, case and every non-alphanumeric dropped."""
+    text = unicodedata.normalize('NFKD', text or '')
+    text = ''.join(ch for ch in text if not unicodedata.combining(ch))
+    return re.sub(r'[^a-z0-9]', '', text.lower())
+
+
+def _strip_artist_prefix(text, artist):
+    """`text` without a leading spelling of `artist`, or None if it does not start with
+    one. Insensitive to case, accents and punctuation ("Guns N' Roses" starts with
+    "Guns N Roses"), and a leading "The" is optional on either side. The artist must
+    end at a word boundary, so "Museum - X" does not start with "Muse"."""
+    want = _fold(artist)
+    if not want:
+        return None
+    variants = {want}
+    variants.add(want[3:] if want.startswith('the') else 'the' + want)
+    variants.discard('')
+    for variant in variants:
+        seen = ''
+        for i, ch in enumerate(text):
+            seen += _fold(ch)
+            if seen == variant:
+                rest = text[i + 1:]
+                if rest == '' or not _fold(rest[:1]):
+                    return rest
+                break
+            if not variant.startswith(seen):
+                break
+    return None
+
+
+def retitle_for_artist(artist, raw):
+    """The "Artist - Song" title for a video filed under `artist`, rebuilt from `raw`.
+
+    Returns (title, how) where `how` says what was done, so a caller can show it and
+    treat the guessier cases with more care:
+
+      'rewrote prefix'  the raw text started with this artist (any spelling or
+                        separator) and the prefix was normalised
+      'reordered'       "Song - Artist" was turned around
+      'added artist'    the raw text did not mention this artist at all, so it was
+                        prepended. This is the case worth a person's eye: it is
+                        usually a collaboration or an upload by someone else.
+
+    The artist is spelled exactly as given, because every collection filter and title
+    card matches on that exact prefix.
+    """
+    text = clean_video_title(raw or '').strip()
+    if not text:
+        return artist, 'added artist'
+
+    rest = _strip_artist_prefix(text, artist)
+    if rest is None:
+        left, sep, right = text.rpartition(' - ')
+        if sep and left.strip() and _fold(right) in (_fold(artist), _fold(artist)[3:] if _fold(artist).startswith('the') else 'the' + _fold(artist)):
+            return f'{artist} - {left.strip()}', 'reordered'
+        return f'{artist} - {text}', 'added artist'
+
+    rest = rest.lstrip(_ARTIST_SEPARATORS).strip()
+    # "Artist - Artist - Song": a download once prepended the artist to a title that
+    # already had it. Strip the repeat, but only when a separator follows it, so a song
+    # that merely begins with the artist's name is left alone.
+    again = _strip_artist_prefix(rest, artist)
+    if again is not None and again.lstrip(' ')[:1] in ('-', '\u2013', '\u2014', ':', '\uff1a'):
+        rest = again.lstrip(_ARTIST_SEPARATORS).strip()
+    if not rest:
+        return artist, 'rewrote prefix'
+    return f'{artist} - {rest}', 'rewrote prefix'
 
 
 # ---------------------------------------------------------------------------

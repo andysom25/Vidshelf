@@ -2253,6 +2253,117 @@ async function findPlexLibraries() {
             }
         }
 
+        // ---------- Fix titles (Plex) ----------
+        // Videos whose Plex title does not start with their folder's artist are invisible to
+        // both the collection filter and the title-card sweep. This previews the rebuilt
+        // titles, lets the person untick any, and applies only what was shown.
+        let titleFixes = [];
+
+        function updateTitleFixButton() {
+            const btn = document.getElementById('title-fix-apply-btn');
+            if (!btn) return;
+            const n = titleFixes.filter(f => f.selected).length;
+            btn.disabled = n === 0;
+            btn.textContent = n ? `Apply ${n} title change${n === 1 ? '' : 's'}` : 'Tick a title to change';
+        }
+
+        function renderTitleFixes(out, plan) {
+            titleFixes = plan.items.map(f => Object.assign({}, f, { selected: f.how !== 'added artist' }));
+            let html = `<div style="margin:12px 0 8px;">Found <strong>${titleFixes.length}</strong> of ${plan.scanned} videos whose title does not start with their artist, `
+                + `so they are missing from the artist's collection and never get a title card. Untick any you do not want changed.</div>`;
+            html += '<div style="max-height:420px;overflow:auto;border:1px solid rgb(var(--ov) / 0.06);border-radius:8px;padding:8px;">';
+            let lastArtist = null;
+            titleFixes.forEach((f, idx) => {
+                if (f.artist !== lastArtist) {
+                    html += `<div style="font-weight:600;margin:10px 0 4px;color:var(--text-soft);">${escapeHtml(f.artist)}</div>`;
+                    lastArtist = f.artist;
+                }
+                const review = f.how === 'added artist'
+                    ? ' <span class="pill pill-warn">check this one</span>' : '';
+                html += `<label style="display:flex;gap:10px;align-items:flex-start;margin:4px 0;font-size:0.88em;cursor:pointer;">`
+                    + `<input type="checkbox" data-title-fix="${idx}" ${f.selected ? 'checked' : ''} style="margin-top:3px;">`
+                    + `<span><span style="color:var(--text-faint);">${escapeHtml(f.current)}</span><br>`
+                    + `<svg class=i><use href=#i-arrow-right /></svg> <strong>${escapeHtml(f.proposed)}</strong>${review}</span></label>`;
+            });
+            html += '</div>';
+            html += `<div style="font-size:0.85em;color:var(--text-faint);margin:8px 0;">Only the Plex title changes. Files on disk are not renamed. `
+                + `Titles are locked after the change so a library rescan does not undo it. Title cards are generated for these right afterwards.</div>`;
+            html += '<button class="btn btn-primary" id="title-fix-apply-btn" onclick="applyTitleFixes()"></button>';
+            out.innerHTML = html;
+            updateTitleFixButton();
+            out.onchange = function(e) {
+                const t = e.target;
+                if (t.dataset.titleFix !== undefined) {
+                    titleFixes[Number(t.dataset.titleFix)].selected = t.checked;
+                    updateTitleFixButton();
+                }
+            };
+        }
+
+        async function scanTitleFixes() {
+            const btn = document.getElementById('plex-fix-titles-btn');
+            const out = document.getElementById('plex-collections-result');
+            btn.disabled = true;
+            out.innerHTML = '<div class="loading" style="padding:12px;"><div class="spinner" style="width:20px;height:20px;"></div></div>';
+            try {
+                const resp = await fetchWithTimeout('/api/plex/titles/plan', {}, 120000);
+                const plan = await resp.json();
+                if (plan.error) {
+                    out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-alert /></svg> ${escapeHtml(plan.error)}</div>`;
+                    return;
+                }
+                if (!plan.items.length) {
+                    out.innerHTML = `<div style="color:var(--ok-text);"><svg class=i><use href=#i-check-circle /></svg> Every title already starts with its artist — ${plan.scanned} video(s) checked.</div>`;
+                    return;
+                }
+                renderTitleFixes(out, plan);
+            } catch (e) {
+                out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(describeFetchError(e))}</div>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function applyTitleFixes() {
+            const chosen = titleFixes.filter(f => f.selected);
+            if (!chosen.length) return;
+            showConfirmModal(
+                `Change ${chosen.length} video title(s) in Plex?\n\nOnly the title shown in Plex changes; files on disk are untouched.`,
+                async function() {
+                    const out = document.getElementById('plex-collections-result');
+                    out.innerHTML = '<div class="loading" style="padding:12px;"><div class="spinner" style="width:20px;height:20px;"></div></div>';
+                    try {
+                        const resp = await fetchWithTimeout('/api/plex/titles/apply', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                confirm: 'APPLY',
+                                items: chosen.map(f => ({ rating_key: f.rating_key, current: f.current, proposed: f.proposed }))
+                            })
+                        }, 180000);
+                        const data = await resp.json();
+                        if (!data.success) {
+                            out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(data.error || 'failed')}</div>`;
+                            return;
+                        }
+                        let html = `<div style="color:var(--ok-text);"><svg class=i><use href=#i-check-circle /></svg> Changed ${data.applied.length} title(s). Title cards for them are being generated now.</div>`;
+                        if (data.skipped.length) {
+                            html += `<div style="color:var(--warn-text);margin-top:6px;">${data.skipped.length} skipped because they changed since the preview — scan again.</div>`;
+                        }
+                        if (data.failed.length) {
+                            html += `<div style="color:var(--danger-text);margin-top:6px;">${data.failed.length} could not be changed in Plex.</div>`;
+                        }
+                        out.innerHTML = html;
+                        out.onchange = null;
+                        titleFixes = [];
+                        showToast(`Changed ${data.applied.length} title(s)`, 'success');
+                    } catch (e) {
+                        out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(describeFetchError(e))}</div>`;
+                    }
+                }
+            );
+        }
+
         async function generatePlexTitleCards() {
             const btn = document.getElementById('plex-title-cards-btn');
             const resultEl = document.getElementById('plex-collections-result');
@@ -2277,6 +2388,7 @@ async function findPlexLibraries() {
                     <div style="font-size:0.85em;color:var(--text-muted);margin-bottom:8px;">
                         Artists scanned: <span style="color:var(--text-soft);">${data.total_artists}</span> |
                         Title cards generated: <span style="color:var(--ok-text);">${data.total_generated}</span>
+                        ${data.total_healed ? ` (<span style="color:var(--ok-text);">${data.total_healed}</span> redrawn because Plex had lost them)` : ''}
                     </div>`;
                 if (data.errors && data.errors.length > 0) {
                     html += `<div style="font-size:0.8em;color:var(--danger-text);">${escapeHtml(data.errors.slice(0, 5).join(', '))}</div>`;

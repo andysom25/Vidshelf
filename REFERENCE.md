@@ -6476,3 +6476,56 @@ reset. Future typos are not auto-corrected on download (suggest, do not guess).
 Settings -> Maintenance, merge, then check the files, the filenames' leading artist, the removed empty folder,
 `downloaded_videos.json` (ids under one key), and Plex (one collection). Done end to end against the built image
 before release.
+
+
+---
+
+## v2.2.0 -- Title cards that were missing: stale markers and titles that miss their artist
+
+Reported as "collections aren't all getting nice title cards" (a Raconteurs collection showing 8 grey
+frame-grab posters next to 3 designed cards). Investigated read-only against the live Plex before any change.
+
+**How cards get made (the thing to know first):** `ArtworkWatcher` polls every `watch_interval` (120s) while
+`artwork_sync.plex_collection_sync_on_artwork` is on. `plex_generate_title_cards_for_all` lists the Plex library once,
+and for each artist FOLDER keeps the items whose title starts with `"<folder as artist> -"`. Any item whose Plex
+`ratingKey` is not in that folder's `title-cards.json` gets a 1000x1500 card drawn and uploaded.
+
+**Two independent causes, both measured on the real library (297 videos):**
+1. **30 videos never matched the prefix**, so neither the sweep nor the smart collection (same
+   `title contains "Artist -"` filter) could see them. Shapes: folder name differs from title (`Guns_N_Roses` vs
+   `Guns N' Roses`, `White_Stripes` vs `The White Stripes`); full-width colon `：` as the separator (yt-dlp writes it
+   into filenames); no separator and a trailing id (`Nirvana in Bloom PbgKEjNBHqM`); reversed (`Sirens - Pearl Jam`);
+   a stale LOCKED title left after a file was renamed (the earlier cleaner locks titles, and a locked title does not
+   follow a rename). The filenames on disk were fine; the Plex titles were the wrong part.
+2. **244 of 267 recorded cards were no longer served by Plex** (the poster URL returned 404). The marker meant
+   "uploaded once", not "is there now", so a lost card was never redrawn. Why Plex lost them is not known from this
+   side; `title-cards.json` holding MORE keys than the folder has videos (Foo_Fighters 41 for 28) shows Plex keeps
+   recreating items, and a file move (artist merge) creates new ones.
+
+**The fixes:**
+- `titles.retitle_for_artist(artist, raw)` rebuilds `Artist - Song` from the FILENAME (not the Plex title). Matching
+  is accent/case/punctuation-insensitive with an optional leading "The" and a word-boundary check ("Museum" is not
+  "Muse"); the artist is always WRITTEN exactly as the folder names it, because that exact string is what the
+  collection filter and the cards match on. Returns `how`: `rewrote prefix`, `reordered`, or `added artist` (the
+  artist was not in the text at all: collaborations and other people's uploads; the UI leaves these unticked).
+- `artwork_sync.plan_title_fixes` (pure) / `plex_plan_title_fixes` / `plex_apply_title_fixes`; routes
+  `GET /api/plex/titles/plan`, `POST /api/plex/titles/apply` (`confirm: "APPLY"`). Only titles that do NOT already
+  match are proposed, so a correct title is never touched. The apply recomputes the plan and writes an item only if
+  it still proposes the same change from the same current title. Titles are written with
+  `plex_set_item_title`, which also locks them.
+- Self-heal: `_generate_title_cards_for_videos(..., verify=_VerifyBudget)` checks a recorded card with
+  `_poster_is_present` (GET of the item's `thumb`, 404 = gone) and redraws it. The manual button verifies all
+  (`verify='all'`); the sweep verifies `SWEEP_VERIFY_BATCH` (30) per poll, resuming where it stopped
+  (`_VERIFY_OFFSET`). A network error counts as "present" so an outage cannot trigger mass redrawing.
+
+**Things that did not work (do not retry):** Plex's `/library/metadata/<key>/posters` list does NOT reliably mark
+the selected poster on this server (244 items reported none selected while most clearly had cards), so it cannot be
+used to detect a card. Fetching an item's `thumb` and checking it is exactly 1000x1500 is sound, but the 404 is the
+simpler and sufficient signal.
+
+**How to verify:** Settings -> Plex -> Fix Titles (preview lists `current -> proposed`), apply, then Generate Title
+Cards (reports how many were redrawn). Afterwards every Plex item whose title starts with its folder's artist should
+return 200 for its `thumb`, and the collection's item count should equal the folder's video count.
+
+**Known limits:** a folder whose name cannot be the artist's real name (`Guns_N_Roses`, `White_Stripes`) gets the
+folder's spelling in the Plex title; rename the folder to change it. Files on disk are not renamed.

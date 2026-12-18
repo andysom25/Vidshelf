@@ -713,7 +713,9 @@ EXPECTED_ROUTES = {
     ('/api/plex/oauth/servers', 'POST'),
     ('/api/plex/oauth/start', 'POST'),
     ('/api/plex/title-cards/generate', 'POST'),
+    ('/api/plex/titles/apply', 'POST'),
     ('/api/plex/titles/clean', 'POST'),
+    ('/api/plex/titles/plan', 'GET'),
     ('/api/retention/apply', 'POST'),
     ('/api/retention/config', 'POST'),
     ('/api/retention/plan', 'GET'),
@@ -1188,6 +1190,26 @@ def test_artist_merge_previews_then_merges_only_what_was_previewed_and_rekeys_th
     finally:
         app_module._music_root, app_module._merge_plex_followup = original_root, original_follow
         shutil.rmtree(root, ignore_errors=True)
+
+
+def test_title_fix_routes_need_plex_an_explicit_confirm_and_a_selection():
+    client = _client(authenticated=True)
+    assert client.get('/api/plex/titles/plan').status_code == 400          # Plex not configured in the test config
+    item = {'rating_key': '1', 'current': 'a', 'proposed': 'Artist - a'}
+    assert client.post('/api/plex/titles/apply', json={'items': [item]}).status_code == 400
+    assert client.post('/api/plex/titles/apply', json={'confirm': 'APPLY', 'items': []}).status_code == 400
+
+    original_apply, original_cards = app_module.plex_apply_title_fixes, app_module.plex_generate_title_cards_for_all
+    seen = {}
+    app_module.plex_apply_title_fixes = lambda cfg, root, items: seen.setdefault('items', items) and {
+        'applied': [{'from': 'a', 'to': 'Artist - a'}], 'failed': [], 'skipped': [], 'error': None}
+    app_module.plex_generate_title_cards_for_all = lambda *a, **k: []
+    try:
+        done = client.post('/api/plex/titles/apply', json={'confirm': 'APPLY', 'items': [item]})
+        assert done.status_code == 200 and done.get_json()['success'], done.get_json()
+        assert seen['items'] == [item]
+    finally:
+        app_module.plex_apply_title_fixes, app_module.plex_generate_title_cards_for_all = original_apply, original_cards
 
 
 def test_overview_status_is_cheap_and_shaped_for_the_overview_page():
