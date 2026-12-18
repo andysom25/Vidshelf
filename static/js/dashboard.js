@@ -2787,6 +2787,180 @@ async function findPlexLibraries() {
             );
         }
 
+        // ---------- Merge duplicate artists ----------
+        // `choices` is which folder the person wants kept per group (re-previewed on
+        // change, because the moves depend on it); `selected` is which groups they ticked.
+        // Both survive a re-scan so a radio click does not reset the other ticks.
+        let artistMerge = { groups: [], choices: {}, selected: {} };
+
+        function mergeQuery() {
+            const parts = Object.entries(artistMerge.choices)
+                .map(([id, folder]) => 'keep.' + encodeURIComponent(id) + '=' + encodeURIComponent(folder));
+            return parts.length ? '?' + parts.join('&') : '';
+        }
+
+        function mergeSelectedGroups() {
+            return artistMerge.groups.filter(g => artistMerge.selected[g.id]);
+        }
+
+        function updateMergeButton() {
+            const btn = document.getElementById('merge-apply-btn');
+            if (!btn) return;
+            const chosen = mergeSelectedGroups();
+            const files = chosen.reduce((n, g) => n + g.move_count, 0);
+            btn.disabled = chosen.length === 0;
+            btn.textContent = chosen.length
+                ? `Merge ${chosen.length} artist group(s) — move ${files} video(s)`
+                : 'Tick a group to merge';
+        }
+
+        function mergeGroupHtml(g) {
+            const note = g.kind === 'same'
+                ? 'Same name, written differently'
+                : 'Possible misspelling — check before merging';
+            const noteColor = g.kind === 'same' ? 'var(--ok-text)' : 'var(--warn-text)';
+            let html = `<div style="border:1px solid rgb(var(--ov) / 0.08);border-radius:10px;padding:12px;margin-bottom:10px;">`
+                + `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px;">`
+                + `<label style="display:flex;gap:8px;align-items:center;margin:0;cursor:pointer;">`
+                + `<input type="checkbox" data-merge-select="${escapeHtml(g.id)}" ${artistMerge.selected[g.id] ? 'checked' : ''}>`
+                + `<strong>${escapeHtml(g.keep_artist)}</strong></label>`
+                + `<span style="font-size:0.82em;color:${noteColor};">${note}</span></div>`;
+            html += g.folders.map(f =>
+                `<label style="display:flex;gap:8px;align-items:center;margin:2px 0 2px 4px;font-size:0.92em;cursor:pointer;">`
+                + `<input type="radio" name="merge-keep-${escapeHtml(g.id)}" data-merge-keep="${escapeHtml(g.id)}" value="${escapeHtml(f.folder)}" ${f.folder === g.keep ? 'checked' : ''}>`
+                + (f.folder === g.keep
+                    ? '<span style="color:var(--ok-text);">keep</span>'
+                    : '<span style="color:var(--text-faint);">merge in</span>')
+                + ` ${escapeHtml(f.artist)} <span style="color:var(--text-faint);">(${escapeHtml(f.folder)} · ${f.videos} video${f.videos === 1 ? '' : 's'})</span></label>`
+            ).join('');
+            let line = `Moves <strong>${g.move_count}</strong> video(s) (${formatBytes(g.move_bytes)}) into <strong>${escapeHtml(g.keep_artist)}</strong>`;
+            if (g.rename_count) line += `, renaming ${g.rename_count} to the kept spelling`;
+            line += '.';
+            html += `<div style="font-size:0.85em;color:var(--text-soft);margin-top:8px;">${line}</div>`;
+            if (g.conflicts.length) {
+                html += `<div style="font-size:0.85em;color:var(--warn-text);margin-top:4px;"><svg class=i><use href=#i-alert /></svg> `
+                    + `${g.conflicts.length} already in the kept folder — left where they are (run Duplicate Videos to clean up): `
+                    + g.conflicts.slice(0, 3).map(c => escapeHtml(c.name)).join(', ')
+                    + (g.conflicts.length > 3 ? '…' : '') + '</div>';
+            }
+            if (g.leftovers.length) {
+                html += `<div style="font-size:0.85em;color:var(--warn-text);margin-top:4px;">${g.leftovers.length} subfolder(s) will be left in place, so that folder stays.</div>`;
+            }
+            return html + '</div>';
+        }
+
+        function renderArtistMerge(out, p) {
+            artistMerge.groups = p.groups;
+            p.groups.forEach(g => {
+                if (!(g.id in artistMerge.selected)) artistMerge.selected[g.id] = g.kind === 'same';
+            });
+            setFlowStep('merge-steps', 2);
+            let html = `<div style="margin-bottom:10px;">Found <strong>${p.groups.length}</strong> artist${p.groups.length === 1 ? '' : 's'} saved under more than one spelling `
+                + `(${p.artists_scanned} folders checked). Pick the spelling to keep in each.</div>`;
+            html += p.groups.map(mergeGroupHtml).join('');
+            html += `<div style="font-size:0.85em;color:var(--text-faint);margin:6px 0 10px;">Videos are moved, not copied or deleted. `
+                + `Plex may treat a moved video as a new item, so watch history on those can reset. `
+                + `The merged-away spellings’ Plex collections are removed and the kept artist’s collection is refreshed.</div>`;
+            html += `<button class="btn btn-primary" id="merge-apply-btn" onclick="applyArtistMerge()"></button>`;
+            out.innerHTML = html;
+            updateMergeButton();
+            out.onchange = function(e) {
+                const t = e.target;
+                if (t.dataset.mergeSelect) {
+                    artistMerge.selected[t.dataset.mergeSelect] = t.checked;
+                    updateMergeButton();
+                } else if (t.dataset.mergeKeep) {
+                    artistMerge.choices[t.dataset.mergeKeep] = t.value;
+                    scanArtistMerge(true);
+                }
+            };
+        }
+
+        async function scanArtistMerge(keepState) {
+            const btn = document.getElementById('merge-scan-btn');
+            const out = document.getElementById('merge-result');
+            btn.disabled = true;
+            if (!keepState) {
+                artistMerge = { groups: [], choices: {}, selected: {} };
+                setFlowStep('merge-steps', 1);
+                out.innerHTML = '<div class="loading" style="padding:12px;"><div class="spinner" style="width:20px;height:20px;"></div></div>';
+            }
+            try {
+                const resp = await fetchWithTimeout('/api/artists/merge/plan' + mergeQuery(), {}, 120000);
+                const p = await resp.json();
+                if (p.error) {
+                    out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-alert /></svg> ${escapeHtml(p.error)}</div>`;
+                    return;
+                }
+                if (!p.groups.length) {
+                    out.innerHTML = `<div style="color:var(--ok-text);"><svg class=i><use href=#i-check-circle /></svg> No duplicate artists found — ${p.artists_scanned} folder(s) checked.</div>`;
+                    return;
+                }
+                renderArtistMerge(out, p);
+            } catch (e) {
+                out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(describeFetchError(e))}</div>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function applyArtistMerge() {
+            const chosen = mergeSelectedGroups();
+            if (!chosen.length) return;
+            const files = chosen.reduce((n, g) => n + g.move_count, 0);
+            showConfirmModal(
+                `Merge ${chosen.length} artist group(s)?\n\n${files} video file(s) will be moved into the folder marked "keep" `
+                + `and the emptied folders removed. Nothing is overwritten or deleted.`,
+                async function() {
+                    const out = document.getElementById('merge-result');
+                    out.innerHTML = '<div class="loading" style="padding:12px;"><div class="spinner" style="width:20px;height:20px;"></div></div>';
+                    try {
+                        const resp = await fetchWithTimeout('/api/artists/merge/apply', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                confirm: 'MERGE',
+                                merges: chosen.map(g => ({ id: g.id, keep: g.keep, fingerprint: g.fingerprint }))
+                            })
+                        }, 300000);
+                        const data = await resp.json();
+                        if (!data.success) {
+                            out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(data.error || 'failed')}</div>`;
+                            return;
+                        }
+                        let html = `<div style="color:var(--ok-text);"><svg class=i><use href=#i-check-circle /></svg> Moved ${data.moved_count} video(s).</div>`;
+                        data.results.forEach(r => {
+                            html += `<div style="margin-top:8px;font-size:0.9em;"><strong>${escapeHtml(r.keep_artist)}</strong>: moved ${r.moved.length}`
+                                + (r.removed_folders.length ? `, removed ${r.removed_folders.length} empty folder(s)` : '')
+                                + (r.remaining_folders.length ? `, ${r.remaining_folders.length} folder(s) still hold files` : '') + '</div>';
+                            if (r.failed.length) {
+                                html += `<div style="color:var(--danger-text);font-size:0.85em;">${r.failed.length} could not be moved: `
+                                    + r.failed.slice(0, 3).map(f => `${escapeHtml(f.name)} (${escapeHtml(f.error)})`).join('; ') + '</div>';
+                            }
+                            const px = r.plex || {};
+                            if (px.collections_deleted && px.collections_deleted.length) {
+                                html += `<div style="font-size:0.85em;color:var(--text-soft);">Removed Plex collection(s): ${px.collections_deleted.map(escapeHtml).join(', ')}</div>`;
+                            }
+                            if (px.collections_left && px.collections_left.length) {
+                                html += `<div style="font-size:0.85em;color:var(--warn-text);">Not removed (manual collections): ${px.collections_left.map(escapeHtml).join(', ')}</div>`;
+                            }
+                            if (px.errors && px.errors.length) {
+                                html += `<div style="font-size:0.85em;color:var(--warn-text);">Plex: ${px.errors.map(escapeHtml).join('; ')}</div>`;
+                            }
+                        });
+                        out.innerHTML = html;
+                        out.onchange = null;
+                        artistMerge = { groups: [], choices: {}, selected: {} };
+                        setFlowStep('merge-steps', 1);
+                        showToast(`Merged — moved ${data.moved_count} video(s)`, 'success');
+                        loadDashboardStats();
+                    } catch (e) {
+                        out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(describeFetchError(e))}</div>`;
+                    }
+                }
+            );
+        }
+
         // The Scan / Review / Delete indicator on the two tools that delete files.
         function setFlowStep(id, step) {
             const items = document.getElementById(id).querySelectorAll('li');

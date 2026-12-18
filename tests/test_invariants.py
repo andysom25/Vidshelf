@@ -336,6 +336,9 @@ def test_no_unescaped_server_data_in_the_dom():
         # Ternaries whose branches are both literals we wrote.
         "d.status === 'error' ? 'var(--danger)' : 'var(--accent)'",
         "a.has_artwork ? '' : ' <span class=\\\"artist-row-count\\\">(no artwork)</span>'",
+        # Merge-artists form: these only ever yield 'checked' or ''.
+        "artistMerge.selected[g.id] ? 'checked' : ''",
+        "f.folder === g.keep ? 'checked' : ''",
         # Pre-built HTML fragments; their own inputs are escaped where they are
         # assembled, and escaping them again would render the markup as text.
         "d.status === 'error' ? errorMsg : ''",

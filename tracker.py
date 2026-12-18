@@ -112,6 +112,39 @@ def mark_video_downloaded(video_id, channel_url):
     # place that reliably knows the library changed.
     _invalidate_library_scan()
 
+def rekey_music_artist(from_folders, to_folder):
+    """File every music-video id tracked under any of `from_folders` under `to_folder`.
+
+    Used when artist folders are merged. The download route re-files a repeat download
+    under whichever key already holds the id (source_holding_video), so leaving the ids
+    under the merged-away artist would send the next download straight back to the
+    misspelled name and recreate the folder. Folders, not names, because the key is
+    lossy ("A B" and "A_B" are one key) and the folder is what identifies an artist.
+
+    Ids are merged, never dropped. Returns how many ids moved.
+    """
+    sources = {titles.artist_to_folder(f) for f in from_folders} - {titles.artist_to_folder(to_folder)}
+    target = _music_key_for_artist(titles.folder_to_artist(to_folder))
+    moved = [0]
+
+    def _rekey(tracker):
+        for key in list(tracker):
+            artist = _artist_from_music_key(key)
+            if artist is None or key == target:
+                continue
+            if titles.artist_to_folder(artist) not in sources:
+                continue
+            ids = tracker.pop(key) or []
+            existing = tracker.setdefault(target, [])
+            for vid in ids:
+                if vid not in existing:
+                    existing.append(vid)
+                    moved[0] += 1
+
+    state.update_json(TRACKER_FILE, _rekey, indent=2)
+    return moved[0]
+
+
 def is_video_downloaded_anywhere(video_id):
     """Do we already have this video, under ANY source?
 

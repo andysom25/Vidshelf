@@ -725,6 +725,8 @@ EXPECTED_ROUTES = {
     ('/api/duplicates/apply', 'POST'),
     ('/api/overview/status', 'GET'),
     ('/api/duplicates/plan', 'GET'),
+    ('/api/artists/merge/apply', 'POST'),
+    ('/api/artists/merge/plan', 'GET'),
     ('/dashboard', 'GET'),
     ('/favicon.ico', 'GET'),
     ('/healthz', 'GET'),
@@ -1131,6 +1133,61 @@ def test_duplicate_cleanup_notices_when_the_library_changed_after_the_preview():
         app_module._gather_media_roots = original
         shutil.rmtree(root, ignore_errors=True)
 
+
+
+def _merge_library():
+    root = tempfile.mkdtemp(prefix='vidshelf-mergeroutes-')
+    for folder, name in (('The_Raconteurs', 'The Raconteurs - Steady-aaaaaaaaaaa.mp4'),
+                         ('The_Raconteurs', 'The Raconteurs - Level-bbbbbbbbbbb.mp4'),
+                         ('The_Racontuers', 'The Racontuers - Broken Boy-ccccccccccc.mp4'),
+                         ('Weezer', 'Weezer - Buddy Holly-ddddddddddd.mp4')):
+        os.makedirs(os.path.join(root, folder), exist_ok=True)
+        with open(os.path.join(root, folder, name), 'wb') as fh:
+            fh.write(b'x' * 10)
+    return root
+
+
+def test_artist_merge_previews_then_merges_only_what_was_previewed_and_rekeys_the_tracker():
+    client = _client(authenticated=True)
+    root = _merge_library()
+    original_root, original_follow = app_module._music_root, app_module._merge_plex_followup
+    app_module._music_root = lambda cfg=None: root
+    app_module._merge_plex_followup = lambda *a, **k: {'configured': False}
+    state.write_json(app_module.TRACKER_FILE,
+                     {'music_video_The_Racontuers': ['ccccccccccc'],
+                      'music_video_The_Raconteurs': ['aaaaaaaaaaa', 'bbbbbbbbbbb']}, indent=2)
+    try:
+        preview = client.get('/api/artists/merge/plan').get_json()
+        assert len(preview['groups']) == 1
+        group = preview['groups'][0]
+        assert os.path.isdir(os.path.join(root, 'The_Racontuers')), 'a preview moved something'
+        pick = {'id': group['id'], 'keep': group['keep'], 'fingerprint': group['fingerprint']}
+
+        # Needs the explicit confirm and a selection.
+        assert client.post('/api/artists/merge/apply', json={'merges': [pick]}).status_code == 400
+        assert client.post('/api/artists/merge/apply', json={'confirm': 'MERGE', 'merges': []}).status_code == 400
+        # A fingerprint that is not the one previewed merges nothing.
+        stale = client.post('/api/artists/merge/apply',
+                            json={'confirm': 'MERGE', 'merges': [dict(pick, fingerprint='nope')]})
+        assert stale.status_code == 409 and stale.get_json()['stale']
+        assert os.path.isdir(os.path.join(root, 'The_Racontuers'))
+
+        done = client.post('/api/artists/merge/apply', json={'confirm': 'MERGE', 'merges': [pick]})
+        body = done.get_json()
+        assert done.status_code == 200 and body['success'] and body['moved_count'] == 1, body
+        assert not os.path.exists(os.path.join(root, 'The_Racontuers'))
+        assert os.path.exists(os.path.join(root, 'The_Raconteurs', 'The Raconteurs - Broken Boy-ccccccccccc.mp4'))
+        assert os.path.isdir(os.path.join(root, 'Weezer')), 'an unrelated artist was touched'
+
+        # The id is now filed under the surviving artist, so a repeat download cannot be
+        # sent back to the misspelled folder.
+        tracked = state.read_json(app_module.TRACKER_FILE)
+        assert 'music_video_The_Racontuers' not in tracked
+        assert set(tracked['music_video_The_Raconteurs']) == {'aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc'}
+        assert app_module.source_holding_video('ccccccccccc') == 'music_video_The_Raconteurs'
+    finally:
+        app_module._music_root, app_module._merge_plex_followup = original_root, original_follow
+        shutil.rmtree(root, ignore_errors=True)
 
 
 def test_overview_status_is_cheap_and_shaped_for_the_overview_page():

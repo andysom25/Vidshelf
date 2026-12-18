@@ -6417,3 +6417,56 @@ download and confirm the attention strip appears.
 `tests/test_ui_shell.js` drives routing, settings groups, the theme switch and the phone tab bar in a real browser. Optional and never run in CI, like `tests/test_browser.py`: it skips unless `VIDSHELF_URL`, `VIDSHELF_PASSWORD` and `playwright-core` are present.
 
 Version note: this shipped as v2.0.0 (a major bump for the new interface). Older sections of this file and some code comments say "the v2.0 data model"; that planned data-model rework is not part of this release and is now unversioned.
+
+
+---
+
+## v2.1.0 -- Merging artists saved under different spellings
+
+Requested after the Swap Artwork artist list showed "The Raconteurs" and "The Racontuers" side by side (and
+lowercase "sneaker pimps"). The artist folder is named from the search box text, so any typo forks a folder
+and a Plex collection. `_resolve_existing_artist` only snaps exact or prefix matches, so it cannot catch a
+misspelling, and it should not: a close spelling can be a different artist.
+
+**Where it lives:** `artist_merge.py` (pure filesystem, no Flask), routes `GET /api/artists/merge/plan` and
+`POST /api/artists/merge/apply` in app.py, `tracker.rekey_music_artist`,
+`artwork_sync.plex_remove_stale_artist_collections`, UI in Settings -> Maintenance (`scanArtistMerge`,
+`renderArtistMerge`, `applyArtistMerge` in dashboard.js). Tests: `tests/test_artist_merge.py` (in CI) plus one
+route test.
+
+**Three things that are easy to get wrong (each is a real failure mode, not a style point):**
+1. **Rename the files, not just move them.** Collections are smart filters on `title contains "Artist -"` and
+   the title comes from the filename. A moved-but-not-renamed video sits in the right folder and misses the
+   right collection. The leading artist text is rewritten only when it is a spelling of the same artist
+   (`_rename_for`); anything else in the name is untouched.
+2. **Re-key the tracker.** The download route files a repeat download under whichever key already holds the id
+   (`source_holding_video`). Leave the ids under `music_video_<Misspelling>` and the next download of a merged
+   video is sent back to the misspelled artist, recreating the folder. `tracker.rekey_music_artist` takes
+   folders, not names, because the key is lossy ("A B" and "A_B" are one key).
+3. **Never delete a collection that is the survivor's.** `plex_remove_stale_artist_collections` protects the
+   kept title (case-insensitively, since `plex_ensure_smart_collection` compares lowercased) and deletes only
+   smart collections. A manual collection is reported, not deleted.
+
+**Safety properties (same shape as duplicates.py / retention.py):** plan first; the person picks the survivor;
+the apply recomputes the plan and checks a per-group `fingerprint` of both folders' contents before moving
+anything, so it merges exactly what was previewed; `os.rename` only, with no copy fallback (CLAUDE.md gotcha #2:
+copying onto CIFS is the sendfile trap), re-checking `lexists(dst)` immediately before each rename because
+POSIX rename silently replaces; a conflicting file (same name or same YouTube id already in the survivor) is
+left in place and reported, never overwritten; `os.rmdir` removes a source folder only if it is empty; an
+unmounted-looking root is refused.
+
+**What counts as "the same artist" (`artist_merge.relation`):** equal after lowercasing, stripping accents and
+punctuation, `&` -> `and`, and dropping a leading "The" is `same` (pre-ticked in the UI). A fuzzy match
+(difflib ratio >= 0.9) is `similar` (not pre-ticked) and only applies when both normalised names are at least
+8 characters and contain the same digit sequences. The length floor keeps "Muse"/"Mouse" apart and the digit
+rule keeps "Blink 182"/"Blink 183" apart. Raise the floor, never lower it, if a false match is reported.
+
+**Known limits:** case-only folder pairs (`sneaker_pimps` vs `Sneaker_Pimps`) cannot exist on a
+case-insensitive share (Windows, most NAS), so they are not a merge case there; a single lowercase folder name is
+cosmetic and is not changed. Plex may treat a moved file as a new item, so watch history on moved videos can
+reset. Future typos are not auto-corrected on download (suggest, do not guess).
+
+**How to verify:** seed two folders with misspelled-twin names plus a decoy (`Muse` / `Mouse_On_Mars`), scan in
+Settings -> Maintenance, merge, then check the files, the filenames' leading artist, the removed empty folder,
+`downloaded_videos.json` (ids under one key), and Plex (one collection). Done end to end against the built image
+before release.
