@@ -11,6 +11,8 @@ import youtube
 import library
 import dedupe
 import duplicates
+import artist_merge
+import artwork_sync as artwork_sync_module
 import tracker
 import webauth
 import updates
@@ -2021,6 +2023,105 @@ def api_duplicates_apply():
         'skipped': applied['skipped'],
         'freed_bytes': applied['freed_bytes'],
         'remaining': plan['remaining'],
+    })
+
+
+# --------------------------------------------------------------------------
+# Artists that are really one artist (artist_merge.py)
+# --------------------------------------------------------------------------
+
+@app.route('/api/artists/merge/plan')
+@require_auth
+def api_artists_merge_plan():
+    """Suggest artist folders that look like the same artist. Moves nothing.
+
+    `keep.<group id>=<folder>` query arguments choose which folder survives a group;
+    the preview then shows the moves for that choice."""
+    choices = {k[len('keep.'):]: v for k, v in request.args.items() if k.startswith('keep.')}
+    return jsonify(artist_merge.plan(_music_root(load_config()), choices=choices))
+
+
+def _merge_plex_followup(group_result, keep_folder, merged_folders):
+    """After files moved: drop the collections of the merged-away spellings, then make
+    sure the surviving artist has its collection, poster and a library refresh. Plex is
+    optional and every step is best-effort -- a Plex failure never undoes a merge that
+    already happened on disk."""
+    config = load_config()
+    plex_cfg = config.get('plex', {})
+    if not (plex_cfg.get('server_url') and plex_cfg.get('token')):
+        return {'configured': False}
+    keep_artist = folder_to_artist(keep_folder)
+    info = {'configured': True, 'collections_deleted': [], 'collections_left': [], 'errors': []}
+    try:
+        stale = artwork_sync_module.plex_remove_stale_artist_collections(
+            config, [folder_to_artist(f) for f in merged_folders], keep_artist)
+        info['collections_deleted'] = [c['title'] for c in stale['deleted']]
+        info['collections_left'] = [c['title'] for c in stale['left']]
+        info['errors'] += stale['errors']
+    except Exception as exc:  # noqa: BLE001
+        info['errors'].append(str(exc))
+    try:
+        trigger_plex_refresh(config)
+        plex_sync_artist_collection(config, keep_artist,
+                                    os.path.join(_music_root(config), keep_folder))
+    except Exception as exc:  # noqa: BLE001
+        info['errors'].append(str(exc))
+    return info
+
+
+@app.route('/api/artists/merge/apply', methods=['POST'])
+@require_auth
+def api_artists_merge_apply():
+    """Merge the groups the person confirmed. Body:
+    {"confirm": "MERGE", "merges": [{"id", "keep", "fingerprint"}, ...]}.
+
+    Every requested group is re-planned from disk and checked against the fingerprint
+    from the preview BEFORE anything moves, so a merge is always of exactly what was
+    shown: if any folder changed since, nothing at all happens."""
+    data = request.get_json(silent=True) or {}
+    if data.get('confirm') != 'MERGE':
+        return jsonify({'error': "Refusing to merge without {\"confirm\": \"MERGE\"}"}), 400
+    requested = data.get('merges') or []
+    if not requested or not all(isinstance(m, dict) for m in requested):
+        return jsonify({'success': False, 'error': 'Nothing selected to merge'}), 400
+
+    root = _music_root(load_config())
+    choices = {m.get('id'): m.get('keep') for m in requested}
+    plan = artist_merge.plan(root, choices=choices)
+    if plan['error']:
+        return jsonify({'success': False, 'error': plan['error']}), 409
+    by_id = {g['id']: g for g in plan['groups']}
+
+    chosen = []
+    for m in requested:
+        group = by_id.get(m.get('id'))
+        if not group or group['keep'] != m.get('keep') or group['fingerprint'] != m.get('fingerprint'):
+            return jsonify({'success': False, 'stale': True,
+                            'error': 'Your library changed since the preview. Scan again to '
+                                     'review the current suggestions before merging.'}), 409
+        chosen.append(group)
+
+    results, moved_total = [], 0
+    for group in chosen:
+        outcome = artist_merge.apply_group(root, group)
+        moved_files = len(outcome['moved'])
+        moved_total += moved_files
+        if moved_files or outcome['removed_folders']:
+            try:
+                outcome['tracker_ids_moved'] = tracker.rekey_music_artist(
+                    group['sources'], group['keep'])
+            except Exception as exc:  # noqa: BLE001
+                _log.warning('Tracker re-key after artist merge failed: %s', exc)
+                outcome['tracker_error'] = str(exc)
+            outcome['plex'] = _merge_plex_followup(outcome, group['keep'], group['sources'])
+        results.append(outcome)
+
+    if moved_total:
+        library._invalidate_library_scan()
+    return jsonify({
+        'success': True,
+        'moved_count': moved_total,
+        'results': results,
     })
 
 

@@ -771,6 +771,28 @@
                 <div id="duplicates-result" style="margin-top:14px;"></div>
             </div>
 
+            <!-- Merge duplicate artists -->
+            <div class="section" data-settings-group="maintenance">
+                <div class="section-header">
+                    <h3><svg class="i"><use href="#i-layers"/></svg> Merge Duplicate Artists</h3>
+                    <span class="pill pill-warn">Moves files</span>
+                </div>
+                <p class="text-muted mb-12">
+                    Finds artists saved under more than one spelling ("The Raconteurs" and
+                    "The Racontuers", "Foo Fighters" and "Foo_Fighters") and combines them into
+                    one folder and one Plex collection. You choose which spelling to keep, and
+                    nothing is overwritten or deleted: a video that is already in the kept folder
+                    stays where it is.
+                </p>
+                <ol class="flow-steps" id="merge-steps" aria-label="Progress">
+                    <li class="on">Scan</li><li>Review</li><li>Merge</li>
+                </ol>
+                <button class="btn btn-secondary" onclick="scanArtistMerge()" id="merge-scan-btn">
+                    <svg class="i"><use href="#i-search"/></svg> Scan for duplicate artists
+                </button>
+                <div id="merge-result" style="margin-top:14px;"></div>
+            </div>
+
             <!-- Download History -->
             <div class="section" data-settings-group="maintenance">
                 <div class="section-header">

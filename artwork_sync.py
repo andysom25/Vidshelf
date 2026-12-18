@@ -1707,6 +1707,53 @@ def plex_dedupe_collections(config, library_key=None):
     return result
 
 
+def plex_remove_stale_artist_collections(config, stale_titles, keep_title, library_key=None):
+    """Delete the collections left behind by artist folders that were merged away.
+
+    A *smart* collection is only a saved filter over the library, so removing one
+    removes no video and no file. A manual (non-smart) collection holds a hand-picked
+    list that cannot be rebuilt, so it is never deleted here -- it is reported in
+    'left' for the person to deal with. The surviving artist's own collection is
+    protected by title, so merging "the killers" into "The Killers" (a case-only
+    difference, which Plex treats as the same collection) can never delete it.
+
+    Returns {'deleted': [...], 'left': [...], 'errors': [...]}.
+    """
+    result = {'deleted': [], 'left': [], 'errors': []}
+    stale = {t.lower() for t in stale_titles if t} - {(keep_title or '').lower()}
+    if not stale:
+        return result
+    if library_key is None:
+        library_key = config.get('plex', {}).get('music_video_library_key', '')
+    if not library_key:
+        library_key = plex_find_library_key(config)
+    base_url = _plex_url(config)
+    if not library_key or not base_url:
+        result['errors'].append('Plex is not configured')
+        return result
+    try:
+        resp = requests.get(f"{base_url}/library/sections/{library_key}/collections",
+                            headers=_plex_headers(config), timeout=10)
+        resp.raise_for_status()
+        collections = resp.json().get('MediaContainer', {}).get('Metadata', [])
+    except Exception as exc:
+        result['errors'].append(f'Could not list Plex collections: {exc}')
+        return result
+
+    for col in collections:
+        title = col.get('title', '')
+        if title.lower() not in stale:
+            continue
+        key = str(col.get('ratingKey', ''))
+        if str(col.get('smart', 0)) not in ('1', 'True', 'true'):
+            result['left'].append({'title': title, 'rating_key': key})
+        elif plex_delete_collection(config, key):
+            result['deleted'].append({'title': title, 'rating_key': key})
+        else:
+            result['errors'].append(f"Failed to delete collection '{title}' (key={key})")
+    return result
+
+
 def _plex_upload_poster(config, rating_key, image_path):
     """POST an image to /library/metadata/<ratingKey>/posters. This endpoint
     is generic to any Plex metadata item — collections and individual

@@ -1114,6 +1114,11 @@ button.btn-logout { cursor: pointer; font-family: inherit; }
     font-weight: 600;
     letter-spacing: 0.02em;
 }
+.pill-warn {
+    color: var(--warn-text);
+    background: rgb(var(--warn-rgb) / 0.12);
+    border: 1px solid rgb(var(--warn-rgb) / 0.3);
+}
 .pill-danger {
     color: var(--danger-text);
     background: rgb(var(--danger-rgb) / 0.12);

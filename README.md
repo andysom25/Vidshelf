@@ -36,6 +36,8 @@ This project is not affiliated with, endorsed by, or sponsored by YouTube, Googl
 | ![Artists](screenshots/artists.png) | ![Settings](screenshots/settings.png) |
 | **Swap Artwork** | **Light theme** |
 | ![Swap Artwork](screenshots/swap-artwork.png) | ![Overview in the light theme](screenshots/dashboard-light.png) |
+| **Merge Duplicate Artists** (Settings → Maintenance) | |
+| ![Merge Duplicate Artists](screenshots/merge-artists.png) | |
 
 The Artists page mirrors what shows up in Plex: each tracked artist here becomes its own smart collection there, with the same artwork and video count. "Create Plex Collection" lets you back-fill a collection for an artist on demand:
 
@@ -87,6 +89,7 @@ The Artists page mirrors what shows up in Plex: each tracked artist here becomes
 - **Automatic title-card posters** — generates a designed poster (artist name + song title over the artist's own art) for each video, replacing Plex's randomly-extracted video-frame thumbnail
 - **Manual artwork swap** — search and preview alternate artist images and swap a collection's poster/art on demand
 - **Duplicate-collection cleanup** — detects and merges same-artist collections that can occur from race conditions, keeping one and removing the rest
+- **Merge duplicate artists** — finds artists saved under two spellings ("The Raconteurs" / "The Racontuers", "Foo Fighters" / "Foo_Fighters"), combines their folders and collapses their Plex collections into one (Settings → Maintenance)
 
 ### Interface
 - **Overview first** — the landing page leads with a *Needs attention* strip (failed downloads, artists missing artwork, a channel-check error, a newer release) where each item links to the place that fixes it, and a one-line activity summary (what is downloading, when channels were last checked). Both stay out of the way when there is nothing to report
@@ -433,6 +436,35 @@ folders, two channels, or twice in one folder) and removes the extra copies.
 - A folder that looks unmounted is skipped rather than scanned, as with retention. Each
   delete is capped at 200 files; scan again to continue.
 
+### Merging artists saved under different spellings
+
+The artist folder is named from whatever was typed into the search box, so a typo or a
+different capitalisation makes a second artist: two folders, two Plex collections, and
+the videos split between them. **Settings → Maintenance → Merge Duplicate Artists**
+finds these and combines them.
+
+- **Scan** lists the artists that look like one: the same name with different case,
+  spacing, underscores, accents or a leading "The" (marked *Same name, written
+  differently*, pre-ticked), and close misspellings (marked *Possible misspelling*, **not**
+  pre-ticked, so you decide). Short names and names that differ only by a number are
+  never suggested: "Muse" and "Mouse On Mars", or "Blink 182" and "Blink 183", are
+  different artists.
+- **You choose which spelling survives** in each group. The default is the folder with the
+  most videos. The preview shows exactly what would move and be renamed.
+- **Videos are moved, not copied or deleted**, and renamed so the leading artist name
+  matches the kept spelling (that is what the Plex collection filter matches on).
+  Nothing is ever overwritten: a video that is already in the kept folder (same file
+  name, or the same YouTube id) stays where it is and is reported, and **Duplicate Videos**
+  is the tool that removes those. A folder is deleted only if it ends up empty.
+- **Plex**: the merged-away spellings' smart collections are removed (a collection is
+  only a saved filter, so no video is lost), the kept artist's collection and poster are
+  refreshed, and the library is rescanned. A manual (hand-picked) collection is never
+  deleted. Plex may treat a moved file as a new item, so **watch history on moved videos
+  can reset**.
+- **Download history is re-filed** under the kept artist, so downloading one of those
+  videos again goes to the right folder instead of re-creating the misspelled one.
+- The merge only goes through if nothing in those folders changed since you looked.
+
 ---
 
 ## Usage
@@ -564,6 +596,8 @@ Three things worth knowing:
 | `/api/retention/plan` | GET | Dry run — what a sweep would delete. Deletes nothing |
 | `/api/retention/apply` | POST | `{"confirm": "DELETE"}` — actually deletes |
 | `/api/duplicates/plan` | GET | `?policy=oldest\|newest\|largest` — dry run: which duplicate copies would be removed and which kept. Deletes nothing |
+| `/api/artists/merge/plan` | GET | Dry run: artist folders that look like one artist, with the moves a merge would make. `?keep.<group id>=<folder>` picks which folder survives a group. Moves nothing |
+| `/api/artists/merge/apply` | POST | `{"confirm": "MERGE", "merges": [{"id", "keep", "fingerprint"}]}` — merges the groups from the preview; `409` if any of those folders changed since |
 | `/api/duplicates/apply` | POST | `{"confirm": "DELETE", "plan_id", "policy"}` — removes the duplicates from the preview; `409` if the library changed since that preview |
 | `/api/config` | GET/POST | Raw config access (internal keys stripped) |
 | `/api/password` | POST | Change admin password |
@@ -697,6 +731,8 @@ data/config.json, data/downloaded_videos.json, data/active_downloads.json
 | `transcode.py` | Plex-direct-play format conversion |
 | `artwork_sync.py` | Plex OAuth, artist artwork, collections, title cards |
 | `artwork_swap.py` | Manual artist-artwork replacement |
+| `artist_merge.py` | Finds artist folders that are one artist spelled two ways, and merges them (preview first, never overwrites) |
+| `duplicates.py` | Finds and removes the same video saved more than once |
 | `state.py` | Crash-safe, lock-protected JSON persistence |
 | `updates.py` | Cached GitHub release check |
 | `static/`, `templates/` | Dashboard CSS/JS and Jinja templates. `static/css/theme.css` holds every colour token (dark and light), `templates/_icons.svg` the icon sprite, `static/js/shell.js` the theme switch, routing, settings groups and Overview strips |
@@ -818,6 +854,7 @@ python tests/test_downloads.py     # format selector, cancellation
 python tests/test_titles.py        # download-time "Artist - Song" naming
 python tests/test_download_state.py# interrupted downloads, history pruning, copystat
 python tests/test_library.py       # library scan, caching, chart series
+python tests/test_artist_merge.py  # which artists count as the same, and that a merge never overwrites
 python tests/test_invariants.py    # source-level rules for bugs CI can't reproduce
 node tests/test_artists_filter.js   # Artists page search/filter/sort logic
 
