@@ -205,6 +205,26 @@ def _strip_artist_prefix(text, artist):
     return None
 
 
+# Look-alike characters yt-dlp writes into filenames in place of ones a filename cannot
+# contain, plus a few more that show up in uploader titles. The card font has no glyph
+# for most of them, so they drew as an empty box ("w[]" for "w/"). NFKC handles the
+# full-width forms; these are the ones it leaves alone.
+_CARD_LOOKALIKES = {
+    '\u2044': '/', '\u2215': '/', '\u29f8': '/', '\u2571': '/',   # fraction / division / big solidus
+    '\u2216': '\\', '\u29f5': '\\',                                  # set-minus / reverse solidus operator
+    '\u2223': '|', '\u2758': '|',
+    '\u02d0': ':', '\ua789': ':',
+    '\u201c': '"', '\u201d': '"', '\u201e': '"', '\u2033': '"',
+}
+
+
+def card_safe_text(text):
+    """`text` with look-alike punctuation replaced by the plain character, so a title
+    card does not draw an empty box. Only changes how a card is drawn, never a title."""
+    text = unicodedata.normalize('NFKC', text or '')
+    return ''.join(_CARD_LOOKALIKES.get(ch, ch) for ch in text)
+
+
 def retitle_for_artist(artist, raw):
     """The "Artist - Song" title for a video filed under `artist`, rebuilt from `raw`.
 

@@ -6527,5 +6527,10 @@ simpler and sufficient signal.
 Cards (reports how many were redrawn). Afterwards every Plex item whose title starts with its folder's artist should
 return 200 for its `thumb`, and the collection's item count should equal the folder's video count.
 
+**v2.2.1 -- card text:** `titles.card_safe_text` swaps look-alike punctuation (`\u2044` fraction slash, `\u29f8`, full-width
+quotes/colons) for the plain character before a card is drawn, because the card font has no glyph for them and they
+rendered as an empty box ("w[] dead card"). It changes only how a card is DRAWN, never a title. A card already drawn
+with a box keeps it until redrawn (Generate Title Cards with `force`, or delete that folder's `title-cards.json` entry).
+
 **Known limits:** a folder whose name cannot be the artist's real name (`Guns_N_Roses`, `White_Stripes`) gets the
 folder's spelling in the Plex title; rename the folder to change it. Files on disk are not renamed.
