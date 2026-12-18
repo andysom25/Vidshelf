@@ -959,7 +959,7 @@ button.btn-logout { cursor: pointer; font-family: inherit; }
 .dash-health-warn { color: var(--warn-text); }
 
 /* ======================================================================
-   v2.0.0 shell: sidebar footer nav, settings sub-navigation, attention
+   v1.15.0 shell: sidebar footer nav, settings sub-navigation, attention
    strip, activity line, compact stat tiles, theme switch, mobile tab bar.
    ====================================================================== */
 
@@ -1160,6 +1160,9 @@ button.btn-logout { cursor: pointer; font-family: inherit; }
 @media (max-width: 768px) {
     .mobile-nav-toggle { display: none; }
     .main-content { padding-top: 20px; padding-bottom: 84px; }
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .stat-card { padding: 12px 14px; }
+    .stat-card .stat-value { font-size: 1.35em; }
     .tabbar {
         display: grid;
         grid-template-columns: repeat(5, 1fr);

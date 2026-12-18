@@ -1,4 +1,4 @@
-/* Vidshelf design tokens (v2.0.0).
+/* Vidshelf design tokens (v1.15.0).
 
    Every colour in dashboard.css, dashboard.html, dashboard.js and login.html comes
    from here. tests/test_theme.py fails the build if a new hard-coded colour appears
@@ -21,7 +21,7 @@
     --text-strong: #ffffff;
     --text-soft: #c0c0d0;
     --text-muted: #8888a0;
-    --text-faint: #6c6c80;
+    --text-faint: #7a7a92;
     --accent: #e94560;
     --accent-hover: #d63851;
     --accent-deep: #c81e45;
@@ -58,7 +58,7 @@
         --text-strong: #0d0f1c;
         --text-soft: #3f4360;
         --text-muted: #5b5f78;
-        --text-faint: #767a92;
+        --text-faint: #6b6f88;
         --accent: #c2304a;
         --accent-hover: #a82740;
         --accent-deep: #8e1f37;
@@ -95,7 +95,7 @@
     --text-strong: #0d0f1c;
     --text-soft: #3f4360;
     --text-muted: #5b5f78;
-    --text-faint: #767a92;
+    --text-faint: #6b6f88;
     --accent: #c2304a;
     --accent-hover: #a82740;
     --accent-deep: #8e1f37;

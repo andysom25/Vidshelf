@@ -880,7 +880,7 @@
                 const resp = await fetch('/api/downloads/progress');
                 const data = await resp.json();
                 if (!data.downloads || data.downloads.length === 0) {
-                    container.innerHTML = '<div class="empty-state"><div class="empty-icon"><svg class=i><use href=#i-inbox /></svg></div><p>No downloads yet. Go to Channels to start downloading videos.</p></div>';
+                    container.innerHTML = '<div class="empty-state"><div class="empty-icon"><svg class=i><use href=#i-inbox /></svg></div><p>No downloads yet. Add a <a href="#channels">channel</a> to monitor, or search for a <a href="#music-videos">music video</a>.</p></div>';
                     return;
                 }
                 let html = '<div style="display:flex;flex-direction:column;gap:12px;">';
@@ -2789,7 +2789,7 @@ async function findPlexLibraries() {
 
         // The Scan / Review / Delete indicator on the two tools that delete files.
         function setFlowStep(id, step) {
-            const items = document.querySelectorAll('#' + id + ' li');
+            const items = document.getElementById(id).querySelectorAll('li');
             items.forEach((li, i) => {
                 li.classList.toggle('on', i + 1 === step);
                 li.classList.toggle('done', i + 1 < step);
