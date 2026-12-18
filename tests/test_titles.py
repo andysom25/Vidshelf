@@ -237,6 +237,55 @@ def test_artwork_sync_still_exports_the_moved_helpers():
     assert artwork_sync._clean_video_title('A - B-dQw4w9WgXcQ') == 'A - B'
 
 
+# --------------------------------------------------------------------------
+# Re-titling a video that is already in Plex (v2.2.0)
+# --------------------------------------------------------------------------
+
+def test_retitle_handles_the_real_shapes_found_in_a_live_library():
+    from titles import retitle_for_artist as r
+    cases = [
+        # (artist from the folder, raw filename stem, expected title)
+        ('Metallica', 'Metallica\uff1a Sad But True (Official Music Video)-A8MO7fkZc5o', 'Metallica - Sad But True'),
+        ('Nirvana', 'Nirvana - In Bloom (Official Music Video)-PbgKEjNBHqM', 'Nirvana - In Bloom'),
+        ('Fastball', 'Fastball The Way', 'Fastball - The Way'),
+        ('Foo Fighters', 'Foo Fighters. Walk.', 'Foo Fighters - Walk.'),
+        ('Nine Inch Nails', 'Nine Inch Nails\uff1a March Of The Pigs (1994)', 'Nine Inch Nails - March Of The Pigs (1994)'),
+        ('Menomena', 'Menomena \uff02Rotten Hell\uff02', 'Menomena - \uff02Rotten Hell\uff02'),
+    ]
+    for artist, raw, want in cases:
+        assert r(artist, raw)[0] == want, (raw, r(artist, raw))
+
+
+def test_retitle_matches_the_artist_loosely_but_writes_it_exactly():
+    from titles import retitle_for_artist as r
+    # The folder-derived name is what collections filter on, so it is what gets written.
+    assert r('Guns N Roses', "Guns N' Roses - Paradise City-Rbm6GXllBiw")[0] == 'Guns N Roses - Paradise City'
+    assert r('White Stripes', 'The White Stripes - My Doorbell')[0] == 'White Stripes - My Doorbell'
+    assert r('The Killers', 'Killers - Mr Brightside')[0] == 'The Killers - Mr Brightside'
+    assert r('Bjork', 'bj\u00f6rk \uff1a possibly maybe (HD)')[0] == 'Bjork - possibly maybe (HD)'
+
+
+def test_retitle_strips_a_repeated_artist_only_when_a_separator_follows():
+    from titles import retitle_for_artist as r
+    assert r('The Raconteurs', 'The Raconteurs - The Raconteurs - Hands-85rzVxd6TrI')[0] == 'The Raconteurs - Hands'
+    # A song that merely starts with the artist's name keeps it.
+    assert r('Weezer', 'Weezer - Weezer Song')[0] == 'Weezer - Weezer Song'
+
+
+def test_retitle_reorders_song_dash_artist_and_flags_unknown_artists():
+    from titles import retitle_for_artist as r
+    assert r('Pearl Jam', 'Sirens - Pearl Jam') == ('Pearl Jam - Sirens', 'reordered')
+    title, how = r('Bjork', 'ROSALIA - Berghain feat. Bjork & Yves Tumor')
+    assert how == 'added artist' and title.startswith('Bjork - ROSALIA')
+
+
+def test_retitle_respects_word_boundaries():
+    from titles import retitle_for_artist as r
+    # "Museum" is not "Muse".
+    title, how = r('Muse', 'Museum - Something')
+    assert how == 'added artist' and title == 'Muse - Museum - Something'
+
+
 def main():
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
     failures = 0

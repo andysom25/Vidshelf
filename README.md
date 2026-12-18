@@ -86,6 +86,7 @@ The Artists page mirrors what shows up in Plex: each tracked artist here becomes
 - **Automatic artist artwork** — pulls artist images from TheAudioDB, Fanart.tv, MusicBrainz, and Wikipedia/Wikimedia Commons for any newly-detected artist folder
 - **Automatic smart collections** — one Plex collection per artist, backed by a saved search filter so newly-downloaded videos are picked up automatically, no manual "update collection" step
 - **Automatic title cleanup** — strips the trailing YouTube ID and "(Official Video)"-style boilerplate from Plex's displayed titles, and normalizes artist-name casing/separators (handles inconsistent capitalization, en/em-dashes, and stylized quote characters some artists use in their own uploads) so collection filters reliably match
+- **Fix Titles** (Settings → Plex) — finds videos whose Plex title does not start with their artist (`Metallica： Sad But True`, `Nirvana in Bloom PbgKEjNBHqM`, `Sirens - Pearl Jam`), which leaves them out of the artist's collection and means they never get a title card. Shows the proposed `Artist - Song` title for each, lets you untick any, and changes only the ones you approve
 - **Automatic title-card posters** — generates a designed poster (artist name + song title over the artist's own art) for each video, replacing Plex's randomly-extracted video-frame thumbnail
 - **Manual artwork swap** — search and preview alternate artist images and swap a collection's poster/art on demand
 - **Duplicate-collection cleanup** — detects and merges same-artist collections that can occur from race conditions, keeping one and removing the rest
@@ -564,7 +565,9 @@ Three things worth knowing:
 | `/api/plex/collections/sync` / `/status` | POST/GET | Sync or check Plex smart collections |
 | `/api/plex/collections/duplicates` / `/dedupe` | GET/POST | Find/remove duplicate collections |
 | `/api/plex/titles/clean` | POST | Clean up video titles in the library |
-| `/api/plex/title-cards/generate` | POST | Generate designed poster art per video |
+| `/api/plex/title-cards/generate` | POST | Generate designed poster art per video. Also checks every card it recorded against Plex and redraws the ones Plex no longer has |
+| `/api/plex/titles/plan` | GET | Dry run: videos whose title does not start with their artist, and the title each would get. Changes nothing |
+| `/api/plex/titles/apply` | POST | `{"confirm": "APPLY", "items": [{"rating_key", "current", "proposed"}]}` — changes the approved titles; an item that changed since the preview is skipped |
 | `/api/artwork/sync` / `/status` | POST/GET | Sync/check artist artwork |
 | `/api/artwork/search` / `/swap` | GET/POST | Search and swap artist artwork. The former `_noauth` paths remain as aliases and now also require a session (v1.7.0); prefer these names |
 
@@ -735,6 +738,7 @@ data/config.json, data/downloaded_videos.json, data/active_downloads.json
 | `transcode.py` | Plex-direct-play format conversion |
 | `artwork_sync.py` | Plex OAuth, artist artwork, collections, title cards |
 | `artwork_swap.py` | Manual artist-artwork replacement |
+| `titles.py` | Pure title/folder-name logic shared by the download path and the Plex path |
 | `artist_merge.py` | Finds artist folders that are one artist spelled two ways, and merges them (preview first, never overwrites) |
 | `duplicates.py` | Finds and removes the same video saved more than once |
 | `state.py` | Crash-safe, lock-protected JSON persistence |
@@ -859,6 +863,7 @@ python tests/test_titles.py        # download-time "Artist - Song" naming
 python tests/test_download_state.py# interrupted downloads, history pruning, copystat
 python tests/test_library.py       # library scan, caching, chart series
 python tests/test_artist_merge.py  # which artists count as the same, and that a merge never overwrites
+python tests/test_title_fixes.py   # title-fix planning, and redrawing title cards Plex has lost
 python tests/test_invariants.py    # source-level rules for bugs CI can't reproduce
 node tests/test_artists_filter.js   # Artists page search/filter/sort logic
 

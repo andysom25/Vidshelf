@@ -27,6 +27,7 @@ import titles
 folder_to_artist = titles.folder_to_artist
 artist_to_folder = titles.artist_to_folder
 _clean_video_title = titles.clean_video_title
+retitle_for_artist = titles.retitle_for_artist
 _normalize_artist_prefix = titles.normalize_artist_prefix
 _strip_artist_prefix_quotes = titles._strip_artist_prefix_quotes
 from datetime import datetime, timezone
@@ -904,8 +905,59 @@ def _save_title_card_state(artist_path, state):
         _log.warning("Failed to save title-card state for '%s': %s", artist_path, exc)
 
 
-def _generate_title_cards_for_videos(config, artist_name, artist_path, videos, force=False):
-    """Shared core: given a list of {'rating_key', 'title'} dicts already
+class _VerifyBudget:
+    """How many already-recorded cards one pass may check against Plex.
+
+    The marker file says a card was uploaded; it cannot say the card is still there.
+    Plex drops posters (items re-created after a move or a library rebuild, a metadata
+    refresh), and a card that is recorded but gone was never redrawn, because "recorded"
+    meant "done" forever. Checking one is a small local GET, but checking every item on
+    every 2-minute poll is wasteful, so the background sweep checks a rotating slice and
+    the manual button checks all of them (limit=None).
+    """
+
+    def __init__(self, limit=None, skip=0):
+        self.limit, self.skip = limit, skip
+        self.seen = 0
+        self.used = 0
+
+    def take(self):
+        self.seen += 1
+        if self.skip > 0:
+            self.skip -= 1
+            return False
+        if self.limit is not None and self.used >= self.limit:
+            return False
+        self.used += 1
+        return True
+
+
+# Where the rotating background check resumes, and how many it checks per poll.
+_VERIFY_OFFSET = 0
+SWEEP_VERIFY_BATCH = 30
+
+
+def _poster_is_present(config, thumb):
+    """Does Plex actually serve this item's poster? A missing one is a 404."""
+    if not thumb:
+        return False
+    base_url = _plex_url(config)
+    if not base_url:
+        return True  # cannot tell; do not redraw on a guess
+    try:
+        resp = requests.get(base_url + thumb, headers={'X-Plex-Token': config.get('plex', {}).get('token', '')},
+                            timeout=10, stream=True)
+        try:
+            return resp.status_code == 200
+        finally:
+            resp.close()
+    except Exception as exc:
+        _log.debug("Could not check poster %s: %s", thumb, exc)
+        return True  # a network hiccup is not evidence the card is gone
+
+
+def _generate_title_cards_for_videos(config, artist_name, artist_path, videos, force=False, verify=None):
+    """Shared core: given a list of {'rating_key', 'title', 'thumb'} dicts already
     known to belong to this artist, generate+upload a title card for any not
     already recorded in this artist's title-cards.json (or all of them, if
     force=True).
@@ -914,8 +966,11 @@ def _generate_title_cards_for_videos(config, artist_name, artist_path, videos, f
     poster-lock flag we can query the way plex_clean_video_titles() checks
     title.locked, so "already done" is tracked ourselves instead of
     re-generating and re-uploading unchanged posters on every poll.
+
+    `verify` (a _VerifyBudget) additionally checks that a *recorded* card is still
+    being served by Plex, and redraws it if not. Without it the marker is trusted.
     """
-    result = {'artist': artist_name, 'processed': 0, 'generated': 0, 'errors': []}
+    result = {'artist': artist_name, 'processed': 0, 'generated': 0, 'healed': 0, 'errors': []}
     if not _PIL_AVAILABLE:
         result['errors'].append('Pillow not installed — cannot generate title cards')
         return result
@@ -927,8 +982,11 @@ def _generate_title_cards_for_videos(config, artist_name, artist_path, videos, f
         rating_key = video.get('rating_key')
         if not rating_key:
             continue
+        healing = False
         if not force and rating_key in state:
-            continue
+            if verify is None or not verify.take() or _poster_is_present(config, video.get('thumb')):
+                continue
+            healing = True
         result['processed'] += 1
 
         song_title = video.get('title', '')
@@ -946,6 +1004,8 @@ def _generate_title_cards_for_videos(config, artist_name, artist_path, videos, f
                     'generated_at': datetime.now(timezone.utc).isoformat(),
                 }
                 result['generated'] += 1
+                if healing:
+                    result['healed'] += 1
             else:
                 result['errors'].append(f"Upload failed for '{song_title}'")
         finally:
@@ -976,12 +1036,23 @@ def plex_generate_title_cards(config, artist_name, artist_path, library_key=None
     return _generate_title_cards_for_videos(config, artist_name, artist_path, videos, force=force)
 
 
-def plex_generate_title_cards_for_all(config, root_path, force=False):
+def plex_generate_title_cards_for_all(config, root_path, force=False, verify='batch'):
     """Generate + upload title cards for every artist folder under
     root_path, fetching the whole library exactly once and filtering
     per-artist in Python — avoids one full-library GET per artist that
-    plex_generate_title_cards() would otherwise repeat on every poll."""
+    plex_generate_title_cards() would otherwise repeat on every poll.
+
+    `verify` decides how hard to look for cards that are recorded but no longer in
+    Plex: 'batch' (default, the background sweep) checks a rotating slice,
+    'all' (the manual button) checks every recorded card, None checks none."""
+    global _VERIFY_OFFSET
     results = []
+    if verify == 'all':
+        budget = _VerifyBudget(None)
+    elif verify == 'batch':
+        budget = _VerifyBudget(SWEEP_VERIFY_BATCH, skip=_VERIFY_OFFSET)
+    else:
+        budget = None
     if not os.path.isdir(root_path):
         return results
 
@@ -1011,16 +1082,22 @@ def plex_generate_title_cards_for_all(config, root_path, force=False):
         artist_name = folder_to_artist(entry)
         prefix_lower = f"{artist_name} -".lower()
         videos = [
-            {'rating_key': str(item.get('ratingKey', '')), 'title': item.get('title', '')}
+            {'rating_key': str(item.get('ratingKey', '')), 'title': item.get('title', ''),
+             'thumb': item.get('thumb')}
             for item in items
             if item.get('title', '').lower().startswith(prefix_lower)
         ]
         try:
-            results.append(_generate_title_cards_for_videos(config, artist_name, entry_path, videos, force=force))
+            results.append(_generate_title_cards_for_videos(config, artist_name, entry_path, videos,
+                                                            force=force, verify=budget))
         except Exception as exc:
             _log.error("Title card generation failed for '%s': %s", artist_name, exc)
-            results.append({'artist': artist_name, 'processed': 0, 'generated': 0, 'errors': [str(exc)]})
+            results.append({'artist': artist_name, 'processed': 0, 'generated': 0, 'healed': 0,
+                            'errors': [str(exc)]})
 
+    if verify == 'batch' and budget is not None:
+        # Resume after the slice just checked; wrap once the whole library has been seen.
+        _VERIFY_OFFSET = (_VERIFY_OFFSET + SWEEP_VERIFY_BATCH) % max(budget.seen, 1)
     return results
 
 
@@ -1366,6 +1443,114 @@ def plex_set_item_title(config, library_key, rating_key, new_title):
         return False
 
 
+def _split_plex_path(path):
+    return [p for p in re.split(r'[\\/]', path or '') if p]
+
+
+def plan_title_fixes(items, folders):
+    """Titles that need fixing so a video joins its artist's collection and gets a card.
+
+    Every collection filter and title card matches `title starts with "Artist -"`, where
+    Artist is the video's folder name read as an artist. A video whose Plex title does not
+    start that way is invisible to both. This finds them (pure: no network, no disk) and
+    proposes the title rebuilt from the FILENAME, which is right even where the Plex
+    title is wrong.
+
+    `items` are Plex library items; `folders` the artist folder names under the music
+    root. An item is considered only if its parent folder is one of them, and only if its
+    title does not already match, so a correct title is never touched.
+    """
+    by_lower = {f.lower(): f for f in folders}
+    out = []
+    for item in items:
+        try:
+            part = item['Media'][0]['Part'][0]['file']
+        except (KeyError, IndexError, TypeError):
+            continue
+        pieces = _split_plex_path(part)
+        if len(pieces) < 2:
+            continue
+        folder = by_lower.get(pieces[-2].lower())
+        if not folder:
+            continue
+        artist = folder_to_artist(folder)
+        title = item.get('title', '')
+        if title.lower().startswith(f"{artist} -".lower()):
+            continue
+        stem = os.path.splitext(pieces[-1])[0]
+        proposed, how = retitle_for_artist(artist, stem or title)
+        if proposed == title:
+            continue
+        out.append({
+            'rating_key': str(item.get('ratingKey', '')), 'folder': folder, 'artist': artist,
+            'current': title, 'proposed': proposed, 'how': how,
+            'locked': any(f.get('name') == 'title' and f.get('locked') for f in item.get('Field', [])),
+        })
+    return sorted(out, key=lambda r: (r['artist'].lower(), r['proposed'].lower()))
+
+
+def _plex_library_items(config, library_key=None):
+    """(items, library_key, error) for the music-video library."""
+    if library_key is None:
+        library_key = config.get('plex', {}).get('music_video_library_key', '')
+    if not library_key:
+        library_key = plex_find_library_key(config)
+    base_url = _plex_url(config)
+    if not library_key or not base_url:
+        return [], library_key, 'Plex is not configured'
+    try:
+        resp = requests.get(f"{base_url}/library/sections/{library_key}/all",
+                            headers=_plex_headers(config), timeout=30)
+        resp.raise_for_status()
+        return resp.json().get('MediaContainer', {}).get('Metadata', []), library_key, None
+    except Exception as exc:
+        return [], library_key, f'Could not read the Plex library: {exc}'
+
+
+def plex_plan_title_fixes(config, root_path):
+    """Preview of plan_title_fixes() against the live library. Changes nothing."""
+    result = {'items': [], 'scanned': 0, 'error': None}
+    if not os.path.isdir(root_path):
+        result['error'] = f'Music folder not found: {root_path}'
+        return result
+    items, _key, error = _plex_library_items(config)
+    if error:
+        result['error'] = error
+        return result
+    folders = [e for e in os.listdir(root_path)
+               if not e.startswith('.') and os.path.isdir(os.path.join(root_path, e))]
+    result['scanned'] = len(items)
+    result['items'] = plan_title_fixes(items, folders)
+    return result
+
+
+def plex_apply_title_fixes(config, root_path, approved):
+    """Apply exactly the previewed fixes the person approved.
+
+    Each approved entry is {rating_key, current, proposed}. The plan is recomputed and an
+    entry is applied only if the fresh plan proposes the same change for the same item
+    from the same current title; anything else is skipped as changed-since-preview, so
+    what is written to Plex is always what was shown.
+    """
+    outcome = {'applied': [], 'failed': [], 'skipped': [], 'error': None}
+    fresh = plex_plan_title_fixes(config, root_path)
+    if fresh['error']:
+        outcome['error'] = fresh['error']
+        return outcome
+    by_key = {f['rating_key']: f for f in fresh['items']}
+    library_key = config.get('plex', {}).get('music_video_library_key', '') or plex_find_library_key(config)
+    for want in approved:
+        now = by_key.get(str(want.get('rating_key')))
+        if not now or now['current'] != want.get('current') or now['proposed'] != want.get('proposed'):
+            outcome['skipped'].append({'title': want.get('current'), 'reason': 'changed since the preview'})
+            continue
+        if plex_set_item_title(config, library_key, now['rating_key'], now['proposed']):
+            outcome['applied'].append({'from': now['current'], 'to': now['proposed']})
+        else:
+            outcome['failed'].append({'title': now['current']})
+    return outcome
+
+
 def _canonical_artist_names(config):
     """Artist names in their folder-derived (canonical) capitalization.
 
@@ -1489,6 +1674,7 @@ def plex_find_videos_by_artist(config, artist_name, library_key=None):
                     'rating_key': str(item.get('ratingKey', '')),
                     'title': title,
                     'year': item.get('year'),
+                    'thumb': item.get('thumb'),
                 })
         
         _log.info("Found %d videos matching '%s' in Plex library", len(matches), prefix)

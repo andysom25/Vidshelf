@@ -36,6 +36,7 @@ from artwork_sync import (
     has_artwork, _clean_video_title,
     plex_generate_title_cards_for_all,
     plex_find_duplicate_collections, plex_dedupe_collections,
+    plex_plan_title_fixes, plex_apply_title_fixes,
     check_title_card_dependencies,
 )
 # Import the new swap helper
@@ -2521,13 +2522,58 @@ def api_plex_title_cards_generate():
     force = data.get('force', False)
     config = load_config()
     root_path = _music_root(config)
-    results = plex_generate_title_cards_for_all(config, root_path, force=force)
+    # The button checks every card Vidshelf recorded against Plex and redraws the ones
+    # Plex no longer has; the background sweep only checks a rotating slice.
+    results = plex_generate_title_cards_for_all(config, root_path, force=force, verify='all')
     return jsonify({
         'results': results,
         'total_artists': len(results),
         'total_generated': sum(r.get('generated', 0) for r in results),
+        'total_healed': sum(r.get('healed', 0) for r in results),
         'errors': [e for r in results for e in r.get('errors', [])],
     })
+
+
+@app.route('/api/plex/titles/plan')
+@require_auth
+def api_plex_titles_plan():
+    """Preview: videos whose Plex title does not start with their folder's artist, and the
+    title each would get. Changes nothing."""
+    config = load_config()
+    plex_cfg = config.get('plex', {})
+    if not (plex_cfg.get('server_url') and plex_cfg.get('token')):
+        return jsonify({'error': 'Plex not configured'}), 400
+    plan = plex_plan_title_fixes(config, _music_root(config))
+    if plan['error']:
+        return jsonify({'error': plan['error']}), 502
+    return jsonify(plan)
+
+
+@app.route('/api/plex/titles/apply', methods=['POST'])
+@require_auth
+def api_plex_titles_apply():
+    """Apply the title fixes the person approved from the preview. Body:
+    {"confirm": "APPLY", "items": [{"rating_key", "current", "proposed"}, ...]}.
+    An item is written only if it still matches the preview; the card sweep is then
+    started so the retitled videos get their posters without waiting for the next poll."""
+    data = request.get_json(silent=True) or {}
+    if data.get('confirm') != 'APPLY':
+        return jsonify({'error': "Refusing to change titles without {\"confirm\": \"APPLY\"}"}), 400
+    items = data.get('items') or []
+    if not items or not all(isinstance(i, dict) for i in items):
+        return jsonify({'success': False, 'error': 'Nothing selected'}), 400
+    config = load_config()
+    outcome = plex_apply_title_fixes(config, _music_root(config), items)
+    if outcome['error']:
+        return jsonify({'success': False, 'error': outcome['error']}), 502
+    if outcome['applied']:
+        def _cards():
+            try:
+                plex_generate_title_cards_for_all(config, _music_root(config))
+            except Exception as exc:  # noqa: BLE001
+                _log.warning('Title-card pass after title fixes failed: %s', exc)
+        threading.Thread(target=_cards, name='cards-after-title-fix', daemon=True).start()
+    return jsonify({'success': True, **outcome})
 
 
 @app.route('/api/plex/config', methods=['GET', 'POST'])
