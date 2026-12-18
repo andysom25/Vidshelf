@@ -667,31 +667,31 @@
                 document.getElementById('stat-channels').textContent = data.channels.length;
                 let html = '';
                 const modeLabels = {'manual': 'Manual', 'new': 'New Only', 'all': 'All Videos'};
-                const modeColors = {'manual': '#606070', 'new': '#7ddf90', 'all': '#e94560'};
+                const modeColors = {'manual': 'var(--text-faint)', 'new': 'var(--ok-text)', 'all': 'var(--accent)'};
                 data.channels.forEach((ch, i) => {
                     const mode = ch.download_mode || 'manual';
                     const modeLabel = modeLabels[mode] || 'Manual';
-                    const modeColor = modeColors[mode] || '#606070';
+                    const modeColor = modeColors[mode] || 'var(--text-faint)';
                     const displayName = ch.display_name || 'Channel ' + (i + 1);
                     html += `
                         <div class="video-card" style="padding:16px;">
                             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;">
-                                <div style="font-weight:600;color:#fff;">📺 ${displayName}</div>
-                                <button class="btn btn-sm" style="background:rgba(220,53,69,0.15);color:#f8a5b0;border:1px solid rgba(220,53,69,0.3);" onclick="confirmRemoveChannel('${encodeURIComponent(ch.url)}')" title="Remove channel">✕</button>
+                                <div style="font-weight:600;color:var(--text-strong);">📺 ${displayName}</div>
+                                <button class="btn btn-sm" style="background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.3);" onclick="confirmRemoveChannel('${encodeURIComponent(ch.url)}')" title="Remove channel">✕</button>
                             </div>
-                            <div style="font-size:0.85em;color:#8888a0;word-break:break-all;margin-bottom:4px;">${escapeHtml(ch.url)}</div>
-                            <div style="font-size:0.8em;color:#606070;">Download: ${escapeHtml(ch.download_path)}</div>
-                            <div style="font-size:0.8em;color:#606070;">Plex: ${escapeHtml(ch.plex_media_path)}</div>
+                            <div style="font-size:0.85em;color:var(--text-muted);word-break:break-all;margin-bottom:4px;">${escapeHtml(ch.url)}</div>
+                            <div style="font-size:0.8em;color:var(--text-faint);">Download: ${escapeHtml(ch.download_path)}</div>
+                            <div style="font-size:0.8em;color:var(--text-faint);">Plex: ${escapeHtml(ch.plex_media_path)}</div>
                             <div style="margin-top:8px;display:flex;align-items:center;gap:10px;">
-                                <span style="font-size:0.78em;color:#9090a0;">Mode:</span>
-                                <select onchange="changeChannelMode('${encodeURIComponent(ch.url)}', this.value)" style="padding:4px 8px;background:#0f0f1a;border:1px solid rgba(255,255,255,0.1);border-radius:4px;color:#e0e0e0;font-size:0.8em;">
+                                <span style="font-size:0.78em;color:var(--text-muted);">Mode:</span>
+                                <select onchange="changeChannelMode('${encodeURIComponent(ch.url)}', this.value)" style="padding:4px 8px;background:var(--bg);border:1px solid rgb(var(--ov) / 0.1);border-radius:4px;color:var(--text);font-size:0.8em;">
                                     <option value="manual" ${mode === 'manual' ? 'selected' : ''}>🖐 Manual</option>
                                     <option value="new" ${mode === 'new' ? 'selected' : ''}>🆕 New Only</option>
                                     <option value="all" ${mode === 'all' ? 'selected' : ''}>📥 All Videos</option>
                                 </select>
-                                <span style="font-size:0.72em;padding:2px 8px;border-radius:4px;background:${modeColor}22;color:${modeColor};border:1px solid ${modeColor}44;">${modeLabel}</span>
-                                <span style="font-size:0.78em;color:#9090a0;margin-left:6px;">Max:</span>
-                                <select onchange="changeChannelQuality('${encodeURIComponent(ch.url)}', this.value)" style="padding:4px 8px;background:#0f0f1a;border:1px solid rgba(255,255,255,0.1);border-radius:4px;color:#e0e0e0;font-size:0.8em;" title="Cap the resolution downloaded from this channel">
+                                <span style="font-size:0.72em;padding:2px 8px;border-radius:4px;background:color-mix(in srgb, ${modeColor} 13%, transparent);color:${modeColor};border:1px solid color-mix(in srgb, ${modeColor} 27%, transparent);">${modeLabel}</span>
+                                <span style="font-size:0.78em;color:var(--text-muted);margin-left:6px;">Max:</span>
+                                <select onchange="changeChannelQuality('${encodeURIComponent(ch.url)}', this.value)" style="padding:4px 8px;background:var(--bg);border:1px solid rgb(var(--ov) / 0.1);border-radius:4px;color:var(--text);font-size:0.8em;" title="Cap the resolution downloaded from this channel">
                                     <option value="0" ${!ch.max_height ? 'selected' : ''}>Best available</option>
                                     <option value="2160" ${ch.max_height == 2160 ? 'selected' : ''}>4K (2160p)</option>
                                     <option value="1440" ${ch.max_height == 1440 ? 'selected' : ''}>1440p</option>
@@ -701,7 +701,7 @@
                             </div>
                             <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
                                 <button class="btn btn-primary btn-sm" onclick="loadChannelVideos('${encodeURIComponent(ch.url)}')">📋 List Videos</button>
-                                <button class="btn btn-sm" style="background:rgba(40,167,69,0.12);color:#7ddf90;border:1px solid rgba(40,167,69,0.25);" onclick="downloadAllChannelVideos('${encodeURIComponent(ch.url)}')">⬇ Download All</button>
+                                <button class="btn btn-sm" style="background:rgb(var(--ok-rgb) / 0.12);color:var(--ok-text);border:1px solid rgb(var(--ok-rgb) / 0.25);" onclick="downloadAllChannelVideos('${encodeURIComponent(ch.url)}')">⬇ Download All</button>
                             </div>
                         </div>`;
                 });
@@ -871,20 +871,20 @@
                     const statusBadge = getStatusBadge(d.status);
                     const speed = d.speed ? formatSpeed(d.speed) : '';
                     const eta = d.eta ? formatETA(d.eta) : '';
-                    const errorMsg = d.error ? `<div style="color:#f8a5b0;font-size:0.8em;margin-top:4px;">❌ ${escapeHtml(d.error)}</div>` : '';
+                    const errorMsg = d.error ? `<div style="color:var(--danger-text);font-size:0.8em;margin-top:4px;">❌ ${escapeHtml(d.error)}</div>` : '';
                     const isActive = d.status === 'downloading' || d.status === 'queued' || d.status === 'converting';
                     
                     // Final path status badge
                     let finalStatusHtml = '';
                     if (d.status === 'completed') {
                         if (d.moved_to_final === true && d.final_file_exists === true) {
-                            finalStatusHtml = `<div style="font-size:0.75em;color:#7ddf90;margin-top:4px;">✅ Moved to final destination</div>`;
+                            finalStatusHtml = `<div style="font-size:0.75em;color:var(--ok-text);margin-top:4px;">✅ Moved to final destination</div>`;
                         } else if (d.moved_to_final === true && d.final_file_exists === false) {
-                            finalStatusHtml = `<div style="font-size:0.75em;color:#f8a5b0;margin-top:4px;">❌ Moved but file NOT found at destination!</div>`;
+                            finalStatusHtml = `<div style="font-size:0.75em;color:var(--danger-text);margin-top:4px;">❌ Moved but file NOT found at destination!</div>`;
                         } else if (d.moved_to_final === false) {
-                            finalStatusHtml = `<div style="font-size:0.75em;color:#e9c46a;margin-top:4px;">⚠️ Not moved to final destination</div>`;
+                            finalStatusHtml = `<div style="font-size:0.75em;color:var(--warn-text);margin-top:4px;">⚠️ Not moved to final destination</div>`;
                         } else {
-                            finalStatusHtml = `<div style="font-size:0.75em;color:#8888a0;margin-top:4px;">⏳ Move status unknown</div>`;
+                            finalStatusHtml = `<div style="font-size:0.75em;color:var(--text-muted);margin-top:4px;">⏳ Move status unknown</div>`;
                         }
                     }
                     
@@ -892,31 +892,31 @@
                     let finalPathHtml = '';
                     if (d.final_path && d.filename) {
                         const finalPath = d.final_path + '\\' + d.filename;
-                        finalPathHtml = `<div style="font-size:0.72em;color:#505060;margin-top:2px;word-break:break-all;">📁 ${finalPath}</div>`;
+                        finalPathHtml = `<div style="font-size:0.72em;color:var(--text-faint);margin-top:2px;word-break:break-all;">📁 ${finalPath}</div>`;
                     }
                     
                     html += `
-                        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:14px 16px;">
+                        <div style="background:rgb(var(--ov) / 0.03);border:1px solid rgb(var(--ov) / 0.06);border-radius:8px;padding:14px 16px;">
                             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
-                                <div style="font-weight:500;color:#fff;font-size:0.9em;flex:1;word-break:break-word;margin-right:12px;">${escapeHtml(d.title || d.video_id)}</div>
+                                <div style="font-weight:500;color:var(--text-strong);font-size:0.9em;flex:1;word-break:break-word;margin-right:12px;">${escapeHtml(d.title || d.video_id)}</div>
                                 ${statusBadge}
                             </div>
                             ${isActive ? `
                             <div style="margin-top:8px;">
-                                <div style="display:flex;justify-content:space-between;font-size:0.75em;color:#8888a0;margin-bottom:4px;">
+                                <div style="display:flex;justify-content:space-between;font-size:0.75em;color:var(--text-muted);margin-bottom:4px;">
                                     <span>${pct.toFixed(1)}%</span>
                                     <span>${speed} ${eta}</span>
                                 </div>
-                                <div style="width:100%;height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;">
-                                    <div style="height:100%;width:${pct}%;background:${d.status === 'error' ? '#dc3545' : '#e94560'};border-radius:3px;transition:width 0.5s ease;"></div>
+                                <div style="width:100%;height:6px;background:rgb(var(--ov) / 0.06);border-radius:3px;overflow:hidden;">
+                                    <div style="height:100%;width:${pct}%;background:${d.status === 'error' ? 'var(--danger)' : 'var(--accent)'};border-radius:3px;transition:width 0.5s ease;"></div>
                                 </div>
                             </div>
                             ` : ''}
                             ${d.status === 'error' ? errorMsg : ''}
-                            ${d.filename ? `<div style="font-size:0.75em;color:#606070;margin-top:4px;">📄 ${escapeHtml(d.filename)}</div>` : ''}
+                            ${d.filename ? `<div style="font-size:0.75em;color:var(--text-faint);margin-top:4px;">📄 ${escapeHtml(d.filename)}</div>` : ''}
                             ${finalStatusHtml}
                             ${finalPathHtml}
-                            <div style="font-size:0.72em;color:#505060;margin-top:4px;">${escapeHtml(d.video_id)} • ${formatTime(d.started_at)}</div>
+                            <div style="font-size:0.72em;color:var(--text-faint);margin-top:4px;">${escapeHtml(d.video_id)} • ${formatTime(d.started_at)}</div>
                             ${downloadActions(d)}
                         </div>`;
                 });
@@ -933,8 +933,8 @@
         function downloadActions(d) {
             const btn = (label, fn, danger) =>
                 `<button class="btn btn-sm" style="margin-top:8px;${danger
-                    ? 'background:rgba(220,53,69,0.12);color:#f8a5b0;border:1px solid rgba(220,53,69,0.28);'
-                    : 'background:rgba(255,255,255,0.06);color:#9090a0;border:1px solid rgba(255,255,255,0.12);'}"`
+                    ? 'background:rgb(var(--danger-rgb) / 0.12);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.28);'
+                    : 'background:rgb(var(--ov) / 0.06);color:var(--text-muted);border:1px solid rgb(var(--ov) / 0.12);'}"`
                 + ` onclick="${fn}('${encodeURIComponent(d.download_id)}')">${label}</button>`;
             if (['queued', 'downloading', 'converting'].includes(d.status)) {
                 return btn('⃠ Cancel', 'cancelDownload', true);
@@ -980,14 +980,14 @@
 
         function getStatusBadge(status) {
             const badges = {
-                'queued': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgba(23,162,184,0.15);color:#8dd7e5;border:1px solid rgba(23,162,184,0.25);white-space:nowrap;">⏳ Queued</span>',
-                'downloading': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgba(233,69,96,0.15);color:#e94560;border:1px solid rgba(233,69,96,0.25);white-space:nowrap;">⬇ Downloading</span>',
-                'converting': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgba(233,196,106,0.15);color:#e9c46a;border:1px solid rgba(233,196,106,0.25);white-space:nowrap;">⚙️ Converting</span>',
-                'completed': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgba(40,167,69,0.15);color:#7ddf90;border:1px solid rgba(40,167,69,0.25);white-space:nowrap;">✅ Completed</span>',
-                'error': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgba(220,53,69,0.15);color:#f8a5b0;border:1px solid rgba(220,53,69,0.25);white-space:nowrap;">❌ Error</span>',
-                'cancelled': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgba(255,255,255,0.06);color:#9090a0;border:1px solid rgba(255,255,255,0.12);white-space:nowrap;">⃠ Cancelled</span>'
+                'queued': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--info-rgb) / 0.15);color:var(--info-text);border:1px solid rgb(var(--info-rgb) / 0.25);white-space:nowrap;">⏳ Queued</span>',
+                'downloading': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--accent-rgb) / 0.15);color:var(--accent);border:1px solid rgb(var(--accent-rgb) / 0.25);white-space:nowrap;">⬇ Downloading</span>',
+                'converting': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--warn-rgb) / 0.15);color:var(--warn-text);border:1px solid rgb(var(--warn-rgb) / 0.25);white-space:nowrap;">⚙️ Converting</span>',
+                'completed': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--ok-rgb) / 0.15);color:var(--ok-text);border:1px solid rgb(var(--ok-rgb) / 0.25);white-space:nowrap;">✅ Completed</span>',
+                'error': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.25);white-space:nowrap;">❌ Error</span>',
+                'cancelled': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--ov) / 0.06);color:var(--text-muted);border:1px solid rgb(var(--ov) / 0.12);white-space:nowrap;">⃠ Cancelled</span>'
             };
-            return badges[status] || `<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgba(255,255,255,0.06);color:#9090a0;white-space:nowrap;">${status}</span>`;
+            return badges[status] || `<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--ov) / 0.06);color:var(--text-muted);white-space:nowrap;">${status}</span>`;
         }
 
         function formatSpeed(bytesPerSec) {
@@ -1031,22 +1031,22 @@
             const score = v.score || 0;
             const channel = v.channel || 'Unknown';
 
-            let scoreColor = '#606070';
-            if (score >= 70) scoreColor = '#7ddf90';
-            else if (score >= 50) scoreColor = '#e9c46a';
-            else if (score >= 30) scoreColor = '#e9a06a';
+            let scoreColor = 'var(--text-faint)';
+            if (score >= 70) scoreColor = 'var(--ok-text)';
+            else if (score >= 50) scoreColor = 'var(--warn-text)';
+            else if (score >= 30) scoreColor = 'var(--orange-text)';
 
             const quality = v.best_quality || 'unknown';
             let qualityBadge = '';
             if (quality !== 'unknown') {
-                const qualityColors = {'4K': '#e94560', '1440p': '#e97a45', '1080p': '#45aae9', '720p': '#45e9c4'};
-                const qColor = qualityColors[quality] || '#8888a0';
-                qualityBadge = `<span style="font-size:0.7em;padding:2px 8px;border-radius:4px;background:${qColor}22;color:${qColor};border:1px solid ${qColor}44;font-weight:600;">${quality}</span>`;
+                const qualityColors = {'4K': 'var(--accent)', '1440p': 'var(--orange-text)', '1080p': 'var(--blue-text)', '720p': 'var(--teal-text)'};
+                const qColor = qualityColors[quality] || 'var(--text-muted)';
+                qualityBadge = `<span style="font-size:0.7em;padding:2px 8px;border-radius:4px;background:color-mix(in srgb, ${qColor} 13%, transparent);color:${qColor};border:1px solid color-mix(in srgb, ${qColor} 27%, transparent);font-weight:600;">${quality}</span>`;
             }
 
             const downloaded = !!v.already_downloaded;
             const downloadedBadge = downloaded
-                ? `<span style="font-size:0.7em;padding:2px 8px;border-radius:4px;background:#7ddf9022;color:#7ddf90;border:1px solid #7ddf9044;font-weight:600;">✓ Downloaded</span>`
+                ? `<span style="font-size:0.7em;padding:2px 8px;border-radius:4px;background:rgb(var(--ok-rgb) / 0.13);color:var(--ok-text);border:1px solid rgb(var(--ok-rgb) / 0.27);font-weight:600;">✓ Downloaded</span>`
                 : '';
 
             // data-title/data-channel back the in-results text filter
@@ -1061,7 +1061,7 @@
                             <div class="video-title" style="flex:1;">${escapeHtml(title)}</div>
                             <div style="display:flex;flex-direction:column;align-items:center;gap:2px;flex-shrink:0;">
                                 <span style="font-size:0.75em;font-weight:700;color:${scoreColor};">${score}</span>
-                                <span style="font-size:0.6em;color:#606070;">score</span>
+                                <span style="font-size:0.6em;color:var(--text-faint);">score</span>
                             </div>
                         </div>
                         <div class="video-meta">
@@ -1251,7 +1251,7 @@
                     return;
                 }
 
-                status.innerHTML = '<div style="color:#8888a0;font-size:0.85em;margin-bottom:16px;">Found <strong style="color:#e0e0e0;">' + data.total + '</strong> results, ranked by quality score</div>';
+                status.innerHTML = '<div style="color:var(--text-muted);font-size:0.85em;margin-bottom:16px;">Found <strong style="color:var(--text);">' + data.total + '</strong> results, ranked by quality score</div>';
 
                 data.videos.forEach(v => {
                     grid.insertAdjacentHTML('beforeend', renderMusicVideoCard(v));
@@ -1368,14 +1368,14 @@
             host.style.display = 'block';
             host.innerHTML =
                 '<div style="margin-top:10px;padding:10px 12px;border-radius:6px;'
-                + 'background:rgba(233,196,106,0.10);border:1px solid rgba(233,196,106,0.35);'
-                + 'color:#e9c46a;font-size:0.85em;">'
+                + 'background:rgb(var(--warn-rgb) / 0.10);border:1px solid rgb(var(--warn-rgb) / 0.35);'
+                + 'color:var(--warn-text);font-size:0.85em;">'
                 + '⚠ Two settings used to point at your music-video folder, and they '
                 + 'disagreed. The one below is what Vidshelf has actually been using.'
-                + '<div style="margin-top:6px;color:#c0c0d0;">Old, unused setting: <code>'
+                + '<div style="margin-top:6px;color:var(--text-soft);">Old, unused setting: <code>'
                 + escapeHtml(conflict.was) + '</code><br>In use now: <code>'
                 + escapeHtml(conflict.now) + '</code></div>'
-                + '<div style="margin-top:6px;color:#9090a0;">Nothing was moved. Saving a '
+                + '<div style="margin-top:6px;color:var(--text-muted);">Nothing was moved. Saving a '
                 + 'path here dismisses this notice.</div></div>';
         }
 
@@ -1410,7 +1410,7 @@
             try {
                 const resp = await fetch('/api/config');
                 const data = await resp.json();
-                container.innerHTML = '<pre style="background:#0f0f1a;padding:16px;border-radius:8px;overflow-x:auto;font-size:0.85em;color:#c0c0d0;">' +
+                container.innerHTML = '<pre style="background:var(--bg);padding:16px;border-radius:8px;overflow-x:auto;font-size:0.85em;color:var(--text-soft);">' +
                     JSON.stringify(data, null, 2) + '</pre>';
             } catch (e) {
                 container.innerHTML = '<div class="empty-state"><p>Failed to load config: ' + escapeHtml(e.message) + '</p></div>';
@@ -1429,37 +1429,37 @@
                 }
                 container.innerHTML = `
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;">
-                        <div style="background:rgba(255,255,255,0.03);padding:14px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);">
-                            <div style="font-size:0.75em;color:#8888a0;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Vidshelf Version</div>
-                            <div style="font-size:1.1em;font-weight:600;color:#fff;">${data.app_version}</div>
+                        <div style="background:rgb(var(--ov) / 0.03);padding:14px;border-radius:8px;border:1px solid rgb(var(--ov) / 0.06);">
+                            <div style="font-size:0.75em;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Vidshelf Version</div>
+                            <div style="font-size:1.1em;font-weight:600;color:var(--text-strong);">${data.app_version}</div>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03);padding:14px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);">
-                            <div style="font-size:0.75em;color:#8888a0;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Python</div>
-                            <div style="font-size:1.1em;font-weight:600;color:#fff;">${data.python_version}</div>
+                        <div style="background:rgb(var(--ov) / 0.03);padding:14px;border-radius:8px;border:1px solid rgb(var(--ov) / 0.06);">
+                            <div style="font-size:0.75em;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Python</div>
+                            <div style="font-size:1.1em;font-weight:600;color:var(--text-strong);">${data.python_version}</div>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03);padding:14px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);">
-                            <div style="font-size:0.75em;color:#8888a0;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">yt-dlp</div>
-                            <div style="font-size:1.1em;font-weight:600;color:#fff;">${data.yt_dlp_version}</div>
+                        <div style="background:rgb(var(--ov) / 0.03);padding:14px;border-radius:8px;border:1px solid rgb(var(--ov) / 0.06);">
+                            <div style="font-size:0.75em;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">yt-dlp</div>
+                            <div style="font-size:1.1em;font-weight:600;color:var(--text-strong);">${data.yt_dlp_version}</div>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03);padding:14px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);">
-                            <div style="font-size:0.75em;color:#8888a0;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Channels</div>
-                            <div style="font-size:1.1em;font-weight:600;color:#fff;">${data.channels_count}</div>
+                        <div style="background:rgb(var(--ov) / 0.03);padding:14px;border-radius:8px;border:1px solid rgb(var(--ov) / 0.06);">
+                            <div style="font-size:0.75em;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Channels</div>
+                            <div style="font-size:1.1em;font-weight:600;color:var(--text-strong);">${data.channels_count}</div>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03);padding:14px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);">
-                            <div style="font-size:0.75em;color:#8888a0;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Total Downloads</div>
-                            <div style="font-size:1.1em;font-weight:600;color:#fff;">${data.downloads_count}</div>
+                        <div style="background:rgb(var(--ov) / 0.03);padding:14px;border-radius:8px;border:1px solid rgb(var(--ov) / 0.06);">
+                            <div style="font-size:0.75em;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Total Downloads</div>
+                            <div style="font-size:1.1em;font-weight:600;color:var(--text-strong);">${data.downloads_count}</div>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03);padding:14px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);">
-                            <div style="font-size:0.75em;color:#8888a0;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Disk Used</div>
-                            <div style="font-size:1.1em;font-weight:600;color:#fff;">${formatBytes(data.disk_used)}</div>
+                        <div style="background:rgb(var(--ov) / 0.03);padding:14px;border-radius:8px;border:1px solid rgb(var(--ov) / 0.06);">
+                            <div style="font-size:0.75em;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Disk Used</div>
+                            <div style="font-size:1.1em;font-weight:600;color:var(--text-strong);">${formatBytes(data.disk_used)}</div>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03);padding:14px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);">
-                            <div style="font-size:0.75em;color:#8888a0;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Disk Free</div>
-                            <div style="font-size:1.1em;font-weight:600;color:#fff;">${formatBytes(data.disk_free)}</div>
+                        <div style="background:rgb(var(--ov) / 0.03);padding:14px;border-radius:8px;border:1px solid rgb(var(--ov) / 0.06);">
+                            <div style="font-size:0.75em;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Disk Free</div>
+                            <div style="font-size:1.1em;font-weight:600;color:var(--text-strong);">${formatBytes(data.disk_free)}</div>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03);padding:14px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);grid-column:1/-1;">
-                            <div style="font-size:0.75em;color:#8888a0;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Platform</div>
-                            <div style="font-size:0.9em;color:#c0c0d0;word-break:break-all;">${data.platform}</div>
+                        <div style="background:rgb(var(--ov) / 0.03);padding:14px;border-radius:8px;border:1px solid rgb(var(--ov) / 0.06);grid-column:1/-1;">
+                            <div style="font-size:0.75em;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Platform</div>
+                            <div style="font-size:0.9em;color:var(--text-soft);word-break:break-all;">${data.platform}</div>
                         </div>
                     </div>`;
             } catch (e) {
@@ -1785,22 +1785,22 @@
                 let html = '';
                 if (data.parent_path) {
                     const parentEscaped = data.parent_path.replace(/\\/g, '\\\\');
-                    html += `<div class="folder-item" data-path="${parentEscaped}" style="padding:10px 14px;cursor:pointer;border-radius:6px;transition:all 0.15s;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,0.04);">
+                    html += `<div class="folder-item" data-path="${parentEscaped}" style="padding:10px 14px;cursor:pointer;border-radius:6px;transition:all 0.15s;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgb(var(--ov) / 0.04);">
                         <span style="font-size:1.1em;">📂</span>
-                        <span style="color:#c0c0d0;">.. (parent)</span>
+                        <span style="color:var(--text-soft);">.. (parent)</span>
                     </div>`;
                 }
                 data.entries.forEach(entry => {
                     const entryEscaped = entry.path.replace(/\\/g, '\\\\');
-                    html += `<div class="folder-item" data-path="${entryEscaped}" style="padding:10px 14px;cursor:pointer;border-radius:6px;transition:all 0.15s;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,0.04);">
+                    html += `<div class="folder-item" data-path="${entryEscaped}" style="padding:10px 14px;cursor:pointer;border-radius:6px;transition:all 0.15s;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgb(var(--ov) / 0.04);">
                         <span style="font-size:1.1em;">📁</span>
-                        <span style="flex:1;color:#e0e0e0;">${escapeHtml(entry.name)}</span>
-                        <span style="font-size:0.72em;color:#606070;font-family:Consolas,monospace;">${escapeHtml(entry.path)}</span>
+                        <span style="flex:1;color:var(--text);">${escapeHtml(entry.name)}</span>
+                        <span style="font-size:0.72em;color:var(--text-faint);font-family:Consolas,monospace;">${escapeHtml(entry.path)}</span>
                     </div>`;
                 });
                 listEl.innerHTML = html;
                 listEl.querySelectorAll('.folder-item').forEach(el => {
-                    el.addEventListener('mouseenter', () => el.style.background = 'rgba(255,255,255,0.06)');
+                    el.addEventListener('mouseenter', () => el.style.background = 'rgb(var(--ov) / 0.06)');
                     el.addEventListener('mouseleave', () => el.style.background = 'transparent');
                     el.addEventListener('click', function() {
                         const p = this.dataset.path;
@@ -1905,7 +1905,7 @@
             const statusEl = document.getElementById('plex-oauth-status');
             btn.disabled = true;
             btn.textContent = '⏳ Connecting...';
-            statusEl.innerHTML = '<div style="color:#e9c46a;">Initiating Plex OAuth...</div>';
+            statusEl.innerHTML = '<div style="color:var(--warn-text);">Initiating Plex OAuth...</div>';
 
             try {
                 const resp = await fetch('/api/plex/oauth/start', { method: 'POST' });
@@ -1913,33 +1913,33 @@
 
                 if (data.success && data.auth_url) {
                     statusEl.innerHTML = `
-                        <div style="margin-top:8px;padding:12px;background:rgba(23,162,184,0.1);border:1px solid rgba(23,162,184,0.2);border-radius:6px;">
-                            <div style="color:#8dd7e5;font-weight:500;margin-bottom:8px;">🔑 Plex Authorization Required</div>
-                            <p style="font-size:0.9em;color:#c0c0d0;margin-bottom:12px;">
+                        <div style="margin-top:8px;padding:12px;background:rgb(var(--info-rgb) / 0.1);border:1px solid rgb(var(--info-rgb) / 0.2);border-radius:6px;">
+                            <div style="color:var(--info-text);font-weight:500;margin-bottom:8px;">🔑 Plex Authorization Required</div>
+                            <p style="font-size:0.9em;color:var(--text-soft);margin-bottom:12px;">
                                 Click the button below to authorize Vidshelf with your Plex account.
                                 A new tab will open with Plex's secure login page.
                             </p>
                             <a href="${escapeHtml(data.auth_url)}" target="_blank" class="btn btn-primary" style="display:inline-block;padding:12px 24px;text-decoration:none;font-size:1em;">
                                 🔗 Authorize with Plex
                             </a>
-                            <div style="margin-top:12px;font-size:0.85em;color:#8888a0;">
+                            <div style="margin-top:12px;font-size:0.85em;color:var(--text-muted);">
                                 After authorizing, click "Check Authorization" below.
                             </div>
                             <button class="btn btn-secondary" onclick="checkPlexOAuth()" style="margin-top:8px;padding:10px 20px;">
                                 ✅ Check Authorization
                             </button>
-                            <div id="plex-oauth-check-status" style="margin-top:8px;font-size:0.85em;color:#8888a0;"></div>
+                            <div id="plex-oauth-check-status" style="margin-top:8px;font-size:0.85em;color:var(--text-muted);"></div>
                         </div>
                     `;
                     // Open the auth URL in a new tab
                     window.open(data.auth_url, '_blank');
                 } else {
-                    statusEl.innerHTML = '<div style="color:#f8a5b0;">Failed to initiate Plex OAuth. Please try again.</div>';
+                    statusEl.innerHTML = '<div style="color:var(--danger-text);">Failed to initiate Plex OAuth. Please try again.</div>';
                     btn.disabled = false;
                     btn.textContent = '🔗 Connect to Plex';
                 }
             } catch (e) {
-                statusEl.innerHTML = '<div style="color:#f8a5b0;">Error: ' + escapeHtml(e.message) + '</div>';
+                statusEl.innerHTML = '<div style="color:var(--danger-text);">Error: ' + escapeHtml(e.message) + '</div>';
                 btn.disabled = false;
                 btn.textContent = '🔗 Connect to Plex';
             }
@@ -1947,32 +1947,32 @@
 
         async function checkPlexOAuth() {
             const statusEl = document.getElementById('plex-oauth-check-status');
-            statusEl.innerHTML = '<div style="color:#e9c46a;">⏳ Checking authorization...</div>';
+            statusEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Checking authorization...</div>';
 
             try {
                 const resp = await fetch('/api/plex/oauth/check', { method: 'POST' });
                 const data = await resp.json();
 
                 if (data.status === 'success') {
-                    statusEl.innerHTML = '<div style="color:#7ddf90;">✅ Plex authorized successfully!</div>';
+                    statusEl.innerHTML = '<div style="color:var(--ok-text);">✅ Plex authorized successfully!</div>';
                     // Show server selection
                     if (data.servers && data.servers.length > 0) {
                         showPlexServerSelection(data.servers, data.account);
                     } else {
                         document.getElementById('plex-server-section').style.display = 'block';
-                        document.getElementById('plex-server-list').innerHTML = '<div style="color:#e9c46a;">No Plex servers found on your account.</div>';
+                        document.getElementById('plex-server-list').innerHTML = '<div style="color:var(--warn-text);">No Plex servers found on your account.</div>';
                     }
                     // Refresh connection status
                     setTimeout(checkPlexConnection, 1000);
                 } else if (data.status === 'pending') {
-                    statusEl.innerHTML = '<div style="color:#e9c46a;">⏳ Not yet authorized. Please complete authorization in the Plex tab, then click "Check Authorization" again.</div>';
+                    statusEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Not yet authorized. Please complete authorization in the Plex tab, then click "Check Authorization" again.</div>';
                 } else if (data.status === 'failed') {
-                    statusEl.innerHTML = '<div style="color:#f8a5b0;">❌ Authorization failed or expired. Please click "Connect to Plex" to try again.</div>';
+                    statusEl.innerHTML = '<div style="color:var(--danger-text);">❌ Authorization failed or expired. Please click "Connect to Plex" to try again.</div>';
                     document.getElementById('plex-oauth-btn').disabled = false;
                     document.getElementById('plex-oauth-btn').textContent = '🔗 Connect to Plex';
                 }
             } catch (e) {
-                statusEl.innerHTML = '<div style="color:#f8a5b0;">Error: ' + escapeHtml(e.message) + '</div>';
+                statusEl.innerHTML = '<div style="color:var(--danger-text);">Error: ' + escapeHtml(e.message) + '</div>';
             }
         }
 
@@ -1986,7 +1986,7 @@
             }
 
             if (!servers || servers.length === 0) {
-                serverList.innerHTML = '<div style="color:#e9c46a;">No Plex servers found on your account.</div>';
+                serverList.innerHTML = '<div style="color:var(--warn-text);">No Plex servers found on your account.</div>';
                 return;
             }
 
@@ -1994,15 +1994,15 @@
             servers.forEach(srv => {
                 const lastSeen = srv.lastSeenAt ? new Date(srv.lastSeenAt * 1000).toLocaleDateString() : 'Unknown';
                 html += `
-                    <div style="padding:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:6px;cursor:pointer;transition:all 0.15s;"
-                         onmouseenter="this.style.background='rgba(255,255,255,0.08)'"
-                         onmouseleave="this.style.background='rgba(255,255,255,0.03)'"
+                    <div style="padding:12px;background:rgb(var(--ov) / 0.03);border:1px solid rgb(var(--ov) / 0.08);border-radius:6px;cursor:pointer;transition:all 0.15s;"
+                         onmouseenter="this.style.background='rgb(var(--ov) / 0.08)'"
+                         onmouseleave="this.style.background='rgb(var(--ov) / 0.03)'"
                          onclick="selectPlexServer('${encodeURIComponent(srv.uri || '')}', '${encodeURIComponent(srv.name || '')}')">
                         <div style="display:flex;align-items:center;gap:10px;">
                             <span style="font-size:1.2em;">🖥</span>
                             <div>
-                                <div style="font-weight:600;color:#fff;">${escapeHtml(srv.name)}</div>
-                                <div style="font-size:0.8em;color:#8888a0;">${escapeHtml(srv.uri || 'No URI')} • Last seen: ${lastSeen}</div>
+                                <div style="font-weight:600;color:var(--text-strong);">${escapeHtml(srv.name)}</div>
+                                <div style="font-size:0.8em;color:var(--text-muted);">${escapeHtml(srv.uri || 'No URI')} • Last seen: ${lastSeen}</div>
                             </div>
                         </div>
                     </div>`;
@@ -2049,7 +2049,7 @@ async function findPlexLibraries() {
             const picker = document.getElementById('plex-library-picker');
             btn.disabled = true;
             btn.textContent = '⏳ Searching...';
-            statusEl.innerHTML = '<div style="color:#e9c46a;">⏳ Listing Plex libraries...</div>';
+            statusEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Listing Plex libraries...</div>';
             picker.style.display = 'none';
 
             try {
@@ -2058,7 +2058,7 @@ async function findPlexLibraries() {
                 const libraries = data.libraries || [];
 
                 if (libraries.length === 0) {
-                    statusEl.innerHTML = '<div style="color:#f8a5b0;">❌ No libraries found. Check server_url and token.</div>';
+                    statusEl.innerHTML = '<div style="color:var(--danger-text);">❌ No libraries found. Check server_url and token.</div>';
                     return;
                 }
 
@@ -2081,9 +2081,9 @@ async function findPlexLibraries() {
                     : 'Could not auto-detect which library is for music videos — pick the right one manually.';
 
                 picker.style.display = 'block';
-                statusEl.innerHTML = `<div style="color:#8888a0;">Found ${libraries.length} librar${libraries.length === 1 ? 'y' : 'ies'} — confirm the right one below, then save.</div>`;
+                statusEl.innerHTML = `<div style="color:var(--text-muted);">Found ${libraries.length} librar${libraries.length === 1 ? 'y' : 'ies'} — confirm the right one below, then save.</div>`;
             } catch (e) {
-                statusEl.innerHTML = `<div style="color:#f8a5b0;">Error: ${escapeHtml(e.message)}</div>`;
+                statusEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
                 btn.textContent = '🔍 Find Libraries';
@@ -2108,15 +2108,15 @@ async function findPlexLibraries() {
                 });
                 const data = await resp.json();
                 if (data.success) {
-                    statusEl.innerHTML = `<div style="color:#7ddf90;">✅ Saved: ${escapeHtml(libraryTitle)}</div>`;
+                    statusEl.innerHTML = `<div style="color:var(--ok-text);">✅ Saved: ${escapeHtml(libraryTitle)}</div>`;
                     document.getElementById('plex-library-key').textContent = libraryKey;
                     showToast('✅ Library saved', 'success');
                     checkPlexConnection();
                 } else {
-                    statusEl.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(data.error)}</div>`;
+                    statusEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error)}</div>`;
                 }
             } catch (e) {
-                statusEl.innerHTML = `<div style="color:#f8a5b0;">Error: ${escapeHtml(e.message)}</div>`;
+                statusEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
                 btn.textContent = '💾 Save Selected Library';
@@ -2128,7 +2128,7 @@ async function findPlexLibraries() {
             const resultEl = document.getElementById('plex-collections-result');
             btn.disabled = true;
             btn.textContent = '⏳ Syncing...';
-            resultEl.innerHTML = '<div style="color:#e9c46a;">⏳ Syncing Plex collections...</div>';
+            resultEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Syncing Plex collections...</div>';
 
             try {
                 const resp = await fetch('/api/plex/collections/sync', { method: 'POST' });
@@ -2139,7 +2139,7 @@ async function findPlexLibraries() {
                     data.results.forEach(r => {
                         const status = r.collection_created ? '✅' : '❌';
                         const errors = r.errors && r.errors.length > 0 ? ` (${escapeHtml(r.errors.join(', '))})` : '';
-                        html += `<div style="font-size:0.85em;color:#c0c0d0;margin-bottom:4px;">${status} ${escapeHtml(r.artist)}: ${r.videos_found} videos${errors}</div>`;
+                        html += `<div style="font-size:0.85em;color:var(--text-soft);margin-bottom:4px;">${status} ${escapeHtml(r.artist)}: ${r.videos_found} videos${errors}</div>`;
                     });
                     html += '</div>';
                     resultEl.innerHTML = html;
@@ -2148,13 +2148,13 @@ async function findPlexLibraries() {
                     const r = data.result;
                     const status = r.collection_created ? '✅' : '❌';
                     const errors = r.errors && r.errors.length > 0 ? ` (${escapeHtml(r.errors.join(', '))})` : '';
-                    resultEl.innerHTML = `<div style="font-size:0.85em;color:#c0c0d0;">${status} ${escapeHtml(r.artist)}: ${r.videos_found} videos${errors}</div>`;
+                    resultEl.innerHTML = `<div style="font-size:0.85em;color:var(--text-soft);">${status} ${escapeHtml(r.artist)}: ${r.videos_found} videos${errors}</div>`;
                     showToast(`✅ Synced collection for ${r.artist}`, 'success');
                 } else {
-                    resultEl.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(data.error || 'Sync failed')}</div>`;
+                    resultEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error || 'Sync failed')}</div>`;
                 }
             } catch (e) {
-                resultEl.innerHTML = `<div style="color:#f8a5b0;">Error: ${escapeHtml(e.message)}</div>`;
+                resultEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
                 btn.textContent = '🔄 Sync Collections';
@@ -2163,35 +2163,35 @@ async function findPlexLibraries() {
 
         async function checkPlexCollectionsStatus() {
             const resultEl = document.getElementById('plex-collections-result');
-            resultEl.innerHTML = '<div style="color:#e9c46a;">⏳ Checking collection status...</div>';
+            resultEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Checking collection status...</div>';
 
             try {
                 const resp = await fetch('/api/plex/collections/status');
                 const data = await resp.json();
 
                 if (data.error) {
-                    resultEl.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(data.error)}</div>`;
+                    resultEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error)}</div>`;
                     return;
                 }
 
-                let html = `<div style="margin-top:12px;padding:12px;background:rgba(255,255,255,0.03);border-radius:8px;">
-                    <div style="font-size:0.85em;color:#8888a0;margin-bottom:8px;">
-                        Library Key: <span style="color:#c0c0d0;">${data.library_key}</span> |
-                        Collections: <span style="color:#c0c0d0;">${data.total_collections}</span> |
-                        Artists with collection: <span style="color:#7ddf90;">${data.with_collection}</span> |
-                        Without: <span style="color:#e9c46a;">${data.without_collection}</span>
+                let html = `<div style="margin-top:12px;padding:12px;background:rgb(var(--ov) / 0.03);border-radius:8px;">
+                    <div style="font-size:0.85em;color:var(--text-muted);margin-bottom:8px;">
+                        Library Key: <span style="color:var(--text-soft);">${data.library_key}</span> |
+                        Collections: <span style="color:var(--text-soft);">${data.total_collections}</span> |
+                        Artists with collection: <span style="color:var(--ok-text);">${data.with_collection}</span> |
+                        Without: <span style="color:var(--warn-text);">${data.without_collection}</span>
                     </div>`;
 
                 if (data.folders) {
                     data.folders.forEach(f => {
                         const icon = f.has_collection ? '✅' : '⬜';
-                        html += `<div style="font-size:0.85em;color:#c0c0d0;margin-bottom:2px;">${icon} ${escapeHtml(f.artist)}</div>`;
+                        html += `<div style="font-size:0.85em;color:var(--text-soft);margin-bottom:2px;">${icon} ${escapeHtml(f.artist)}</div>`;
                     });
                 }
                 html += '</div>';
                 resultEl.innerHTML = html;
             } catch (e) {
-                resultEl.innerHTML = `<div style="color:#f8a5b0;">Error: ${escapeHtml(e.message)}</div>`;
+                resultEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             }
         }
 
@@ -2200,27 +2200,27 @@ async function findPlexLibraries() {
             const resultEl = document.getElementById('plex-collections-result');
             btn.disabled = true;
             btn.textContent = '⏳ Cleaning...';
-            resultEl.innerHTML = '<div style="color:#e9c46a;">⏳ Cleaning up video titles...</div>';
+            resultEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Cleaning up video titles...</div>';
 
             try {
                 const resp = await fetch('/api/plex/titles/clean', { method: 'POST' });
                 const data = await resp.json();
 
                 if (data.errors && data.errors.length > 0 && data.scanned === 0) {
-                    resultEl.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(data.errors.join(', '))}</div>`;
+                    resultEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.errors.join(', '))}</div>`;
                     return;
                 }
 
-                let html = `<div style="margin-top:12px;padding:12px;background:rgba(255,255,255,0.03);border-radius:8px;">
-                    <div style="font-size:0.85em;color:#8888a0;margin-bottom:8px;">
-                        Scanned: <span style="color:#c0c0d0;">${data.scanned}</span> |
-                        Cleaned: <span style="color:#7ddf90;">${data.cleaned}</span>
+                let html = `<div style="margin-top:12px;padding:12px;background:rgb(var(--ov) / 0.03);border-radius:8px;">
+                    <div style="font-size:0.85em;color:var(--text-muted);margin-bottom:8px;">
+                        Scanned: <span style="color:var(--text-soft);">${data.scanned}</span> |
+                        Cleaned: <span style="color:var(--ok-text);">${data.cleaned}</span>
                     </div>`;
                 if (data.examples && data.examples.length > 0) {
                     data.examples.forEach(ex => {
-                        html += `<div style="font-size:0.8em;color:#c0c0d0;margin-bottom:6px;">
-                            <div style="color:#8888a0;text-decoration:line-through;">${ex.before}</div>
-                            <div style="color:#7ddf90;">→ ${ex.after}</div>
+                        html += `<div style="font-size:0.8em;color:var(--text-soft);margin-bottom:6px;">
+                            <div style="color:var(--text-muted);text-decoration:line-through;">${ex.before}</div>
+                            <div style="color:var(--ok-text);">→ ${ex.after}</div>
                         </div>`;
                     });
                 }
@@ -2228,7 +2228,7 @@ async function findPlexLibraries() {
                 resultEl.innerHTML = html;
                 showToast(`✅ Cleaned ${data.cleaned} of ${data.scanned} titles`, 'success');
             } catch (e) {
-                resultEl.innerHTML = `<div style="color:#f8a5b0;">Error: ${escapeHtml(e.message)}</div>`;
+                resultEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
                 btn.textContent = '🧹 Clean Up Titles';
@@ -2240,7 +2240,7 @@ async function findPlexLibraries() {
             const resultEl = document.getElementById('plex-collections-result');
             btn.disabled = true;
             btn.textContent = '⏳ Generating...';
-            resultEl.innerHTML = '<div style="color:#e9c46a;">⏳ Generating title-card posters (this can take a bit for a large library)...</div>';
+            resultEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Generating title-card posters (this can take a bit for a large library)...</div>';
 
             try {
                 const resp = await fetch('/api/plex/title-cards/generate', {
@@ -2251,23 +2251,23 @@ async function findPlexLibraries() {
                 const data = await resp.json();
 
                 if (data.error) {
-                    resultEl.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(data.error)}</div>`;
+                    resultEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error)}</div>`;
                     return;
                 }
 
-                let html = `<div style="margin-top:12px;padding:12px;background:rgba(255,255,255,0.03);border-radius:8px;">
-                    <div style="font-size:0.85em;color:#8888a0;margin-bottom:8px;">
-                        Artists scanned: <span style="color:#c0c0d0;">${data.total_artists}</span> |
-                        Title cards generated: <span style="color:#7ddf90;">${data.total_generated}</span>
+                let html = `<div style="margin-top:12px;padding:12px;background:rgb(var(--ov) / 0.03);border-radius:8px;">
+                    <div style="font-size:0.85em;color:var(--text-muted);margin-bottom:8px;">
+                        Artists scanned: <span style="color:var(--text-soft);">${data.total_artists}</span> |
+                        Title cards generated: <span style="color:var(--ok-text);">${data.total_generated}</span>
                     </div>`;
                 if (data.errors && data.errors.length > 0) {
-                    html += `<div style="font-size:0.8em;color:#f8a5b0;">${escapeHtml(data.errors.slice(0, 5).join(', '))}</div>`;
+                    html += `<div style="font-size:0.8em;color:var(--danger-text);">${escapeHtml(data.errors.slice(0, 5).join(', '))}</div>`;
                 }
                 html += '</div>';
                 resultEl.innerHTML = html;
                 showToast(`✅ Generated ${data.total_generated} title card(s)`, 'success');
             } catch (e) {
-                resultEl.innerHTML = `<div style="color:#f8a5b0;">Error: ${escapeHtml(e.message)}</div>`;
+                resultEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
                 btn.textContent = '🖼️ Generate Title Cards';
@@ -2279,29 +2279,29 @@ async function findPlexLibraries() {
             const resultEl = document.getElementById('plex-collections-result');
             btn.disabled = true;
             btn.textContent = '⏳ Checking...';
-            resultEl.innerHTML = '<div style="color:#e9c46a;">⏳ Looking for duplicate collections...</div>';
+            resultEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Looking for duplicate collections...</div>';
 
             try {
                 const resp = await fetch('/api/plex/collections/dedupe', { method: 'POST' });
                 const data = await resp.json();
 
                 if (data.error) {
-                    resultEl.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(data.error)}</div>`;
+                    resultEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error)}</div>`;
                     return;
                 }
 
-                let html = `<div style="margin-top:12px;padding:12px;background:rgba(255,255,255,0.03);border-radius:8px;">
-                    <div style="font-size:0.85em;color:#8888a0;margin-bottom:8px;">
-                        Duplicate groups found: <span style="color:#c0c0d0;">${data.groups_found}</span> |
-                        Removed: <span style="color:#7ddf90;">${data.deleted.length}</span>
+                let html = `<div style="margin-top:12px;padding:12px;background:rgb(var(--ov) / 0.03);border-radius:8px;">
+                    <div style="font-size:0.85em;color:var(--text-muted);margin-bottom:8px;">
+                        Duplicate groups found: <span style="color:var(--text-soft);">${data.groups_found}</span> |
+                        Removed: <span style="color:var(--ok-text);">${data.deleted.length}</span>
                     </div>`;
                 if (data.deleted.length > 0) {
                     data.deleted.forEach(d => {
-                        html += `<div style="font-size:0.8em;color:#c0c0d0;margin-bottom:2px;">🗑️ ${escapeHtml(d.title)}</div>`;
+                        html += `<div style="font-size:0.8em;color:var(--text-soft);margin-bottom:2px;">🗑️ ${escapeHtml(d.title)}</div>`;
                     });
                 }
                 if (data.errors && data.errors.length > 0) {
-                    html += `<div style="font-size:0.8em;color:#f8a5b0;margin-top:6px;">${escapeHtml(data.errors.join(', '))}</div>`;
+                    html += `<div style="font-size:0.8em;color:var(--danger-text);margin-top:6px;">${escapeHtml(data.errors.join(', '))}</div>`;
                 }
                 html += '</div>';
                 resultEl.innerHTML = html;
@@ -2309,7 +2309,7 @@ async function findPlexLibraries() {
                     ? '✅ No duplicate collections found'
                     : `✅ Removed ${data.deleted.length} duplicate collection(s)`, 'success');
             } catch (e) {
-                resultEl.innerHTML = `<div style="color:#f8a5b0;">Error: ${escapeHtml(e.message)}</div>`;
+                resultEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
                 btn.textContent = '🧬 Remove Duplicate Collections';
@@ -2398,10 +2398,10 @@ async function findPlexLibraries() {
                 // the user would see "last check: <time>, 0 queued" and assume
                 // there was nothing new.
                 if (s.last_skip_reason) {
-                    parts.push(`<span style="color:#f0c674;">skipped: ${escapeHtml(s.last_skip_reason)}</span>`);
+                    parts.push(`<span style="color:var(--warn-text);">skipped: ${escapeHtml(s.last_skip_reason)}</span>`);
                 }
                 if (s.last_error) {
-                    parts.push(`<span style="color:#f8a5b0;">last error: ${escapeHtml(s.last_error)}</span>`);
+                    parts.push(`<span style="color:var(--danger-text);">last error: ${escapeHtml(s.last_error)}</span>`);
                 }
                 let html = parts.join(' · ');
 
@@ -2411,7 +2411,7 @@ async function findPlexLibraries() {
                 const problems = results.filter(r => r.error);
                 if (problems.length) {
                     html += '<div style="margin-top:8px;">' + problems.map(r =>
-                        `<div style="color:#f8a5b0;">${escapeHtml(r.channel)}: ${escapeHtml(r.error)}</div>`
+                        `<div style="color:var(--danger-text);">${escapeHtml(r.channel)}: ${escapeHtml(r.error)}</div>`
                     ).join('') + '</div>';
                 }
                 box.innerHTML = html;
@@ -2534,10 +2534,10 @@ async function findPlexLibraries() {
                 const resp = await fetchWithTimeout('/api/notifications/test', { method: 'POST' }, 20000);
                 const data = await resp.json();
                 out.innerHTML = data.success
-                    ? `<span style="color:#7ddf90;">✅ ${escapeHtml(data.detail)}</span>`
-                    : `<span style="color:#f8a5b0;">❌ ${escapeHtml(data.detail || data.error || 'failed')}</span>`;
+                    ? `<span style="color:var(--ok-text);">✅ ${escapeHtml(data.detail)}</span>`
+                    : `<span style="color:var(--danger-text);">❌ ${escapeHtml(data.detail || data.error || 'failed')}</span>`;
             } catch (e) {
-                out.innerHTML = `<span style="color:#f8a5b0;">❌ ${escapeHtml(describeFetchError(e))}</span>`;
+                out.innerHTML = `<span style="color:var(--danger-text);">❌ ${escapeHtml(describeFetchError(e))}</span>`;
             } finally {
                 btn.disabled = false;
             }
@@ -2587,7 +2587,7 @@ async function findPlexLibraries() {
                 const resp = await fetchWithTimeout('/api/retention/plan', {}, 60000);
                 const p = await resp.json();
                 if (p.error) {
-                    out.innerHTML = `<div style="color:#f8a5b0;">⚠️ ${escapeHtml(p.error)}</div>`;
+                    out.innerHTML = `<div style="color:var(--danger-text);">⚠️ ${escapeHtml(p.error)}</div>`;
                     return;
                 }
                 // Per-root problems must be surfaced: a root skipped because it
@@ -2595,11 +2595,11 @@ async function findPlexLibraries() {
                 const rootErrors = (p.roots || []).filter(r => r.error);
                 const warn = rootErrors.length
                     ? '<div style="margin-bottom:10px;">' + rootErrors.map(r =>
-                        `<div style="color:#f0c674;font-size:0.88em;">⚠️ ${escapeHtml(r.root)}: ${escapeHtml(r.error)}</div>`
+                        `<div style="color:var(--warn-text);font-size:0.88em;">⚠️ ${escapeHtml(r.root)}: ${escapeHtml(r.error)}</div>`
                       ).join('') + '</div>'
                     : '';
                 if (!p.candidate_count) {
-                    out.innerHTML = warn + `<div style="color:#7ddf90;">✅ Nothing to delete — `
+                    out.innerHTML = warn + `<div style="color:var(--ok-text);">✅ Nothing to delete — `
                         + `${p.artists_scanned} artist(s), ${p.total_files} video(s) across `
                         + `${(p.roots || []).length} root(s), keeping newest ${p.keep_last_per_artist} each.</div>`;
                     return;
@@ -2608,23 +2608,23 @@ async function findPlexLibraries() {
                 let html = warn + `<div style="margin-bottom:10px;">`
                     + `Would delete <strong>${p.candidate_count}</strong> video(s), freeing <strong>${gb} GB</strong>`
                     + ` — keeping the newest ${p.keep_last_per_artist} per artist.</div>`;
-                html += '<div style="max-height:220px;overflow:auto;border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px;">';
+                html += '<div style="max-height:220px;overflow:auto;border:1px solid rgb(var(--ov) / 0.06);border-radius:8px;padding:8px;">';
                 html += p.sample.map(c =>
-                    `<div style="font-size:0.85em;color:#9090a0;">${escapeHtml(c.artist)} — ${escapeHtml(c.name)}`
-                    + ` <span style="color:#606070;">(${formatBytes(c.size_bytes)}, ${new Date(c.modified_at * 1000).toLocaleDateString()})</span></div>`
+                    `<div style="font-size:0.85em;color:var(--text-muted);">${escapeHtml(c.artist)} — ${escapeHtml(c.name)}`
+                    + ` <span style="color:var(--text-faint);">(${formatBytes(c.size_bytes)}, ${new Date(c.modified_at * 1000).toLocaleDateString()})</span></div>`
                 ).join('');
                 if (p.sample_truncated) {
-                    html += `<div style="font-size:0.85em;color:#606070;margin-top:6px;">…and ${p.candidate_count - p.sample.length} more</div>`;
+                    html += `<div style="font-size:0.85em;color:var(--text-faint);margin-top:6px;">…and ${p.candidate_count - p.sample.length} more</div>`;
                 }
                 html += '</div>';
-                html += `<button class="btn" style="margin-top:12px;background:rgba(220,53,69,0.15);color:#f8a5b0;border:1px solid rgba(220,53,69,0.35);"`
+                html += `<button class="btn" style="margin-top:12px;background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.35);"`
                     + ` onclick="applyRetention(${p.candidate_count})">🗑 Delete these ${p.candidate_count} file(s)</button>`;
                 if (!p.enabled) {
                     html += '<div class="help-text" style="margin-top:8px;">Retention is disabled — enable it above before deleting.</div>';
                 }
                 out.innerHTML = html;
             } catch (e) {
-                out.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(describeFetchError(e))}</div>`;
+                out.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(describeFetchError(e))}</div>`;
             } finally {
                 btn.disabled = false;
             }
@@ -2645,18 +2645,18 @@ async function findPlexLibraries() {
                 }, 120000);
                 const data = await resp.json();
                 if (!data.success) {
-                    out.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(data.error || data.plan_error || 'failed')}</div>`;
+                    out.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error || data.plan_error || 'failed')}</div>`;
                     return;
                 }
                 const gb = (data.freed_bytes / (1024 ** 3)).toFixed(2);
-                let html = `<div style="color:#7ddf90;">✅ Deleted ${data.deleted_count} file(s), freed ${gb} GB.</div>`;
+                let html = `<div style="color:var(--ok-text);">✅ Deleted ${data.deleted_count} file(s), freed ${gb} GB.</div>`;
                 if ((data.failed || []).length) {
-                    html += `<div style="color:#f8a5b0;margin-top:6px;">${data.failed.length} deletion(s) failed.</div>`;
+                    html += `<div style="color:var(--danger-text);margin-top:6px;">${data.failed.length} deletion(s) failed.</div>`;
                 }
                 out.innerHTML = html;
                 showToast(`✅ Freed ${gb} GB`, 'success');
             } catch (e) {
-                out.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(describeFetchError(e))}</div>`;
+                out.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(describeFetchError(e))}</div>`;
             }
         }
 
@@ -2667,7 +2667,7 @@ async function findPlexLibraries() {
 
         function duplicateFileLine(f, label, color) {
             return `<div style="font-size:0.85em;color:${color};">${label} ${escapeHtml(f.artist || '(root)')} — ${escapeHtml(f.name)}`
-                + ` <span style="color:#606070;">(${formatBytes(f.size_bytes)}, ${new Date(f.modified_at * 1000).toLocaleDateString()})</span></div>`;
+                + ` <span style="color:var(--text-faint);">(${formatBytes(f.size_bytes)}, ${new Date(f.modified_at * 1000).toLocaleDateString()})</span></div>`;
         }
 
         async function scanDuplicates() {
@@ -2681,18 +2681,18 @@ async function findPlexLibraries() {
                 const resp = await fetchWithTimeout('/api/duplicates/plan?policy=' + encodeURIComponent(policy), {}, 120000);
                 const p = await resp.json();
                 if (p.error) {
-                    out.innerHTML = `<div style="color:#f8a5b0;">⚠️ ${escapeHtml(p.error)}</div>`;
+                    out.innerHTML = `<div style="color:var(--danger-text);">⚠️ ${escapeHtml(p.error)}</div>`;
                     return;
                 }
                 // A root skipped because it looks unmounted must be visible, not silent.
                 const rootErrors = (p.roots || []).filter(r => r.error);
                 const warn = rootErrors.length
                     ? '<div style="margin-bottom:10px;">' + rootErrors.map(r =>
-                        `<div style="color:#f0c674;font-size:0.88em;">⚠️ ${escapeHtml(r.root)}: ${escapeHtml(r.error)}</div>`
+                        `<div style="color:var(--warn-text);font-size:0.88em;">⚠️ ${escapeHtml(r.root)}: ${escapeHtml(r.error)}</div>`
                       ).join('') + '</div>'
                     : '';
                 if (!p.candidate_count) {
-                    out.innerHTML = warn + `<div style="color:#7ddf90;">✅ No duplicates found — `
+                    out.innerHTML = warn + `<div style="color:var(--ok-text);">✅ No duplicates found — `
                         + `${p.files_with_ids} video file(s) checked across ${(p.roots || []).length} folder(s).</div>`;
                     return;
                 }
@@ -2701,22 +2701,22 @@ async function findPlexLibraries() {
                 let html = warn + `<div style="margin-bottom:10px;">Found <strong>${p.duplicate_groups}</strong> video(s) saved more than once. `
                     + `Removing <strong>${p.candidate_count}</strong> extra cop${p.candidate_count === 1 ? 'y' : 'ies'} would free <strong>${gb} GB</strong>.`
                     + (p.remaining ? ` (${p.remaining} more after this batch — scan again afterwards.)` : '') + '</div>';
-                html += '<div style="max-height:260px;overflow:auto;border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px;">';
+                html += '<div style="max-height:260px;overflow:auto;border:1px solid rgb(var(--ov) / 0.06);border-radius:8px;padding:8px;">';
                 html += p.groups.map(g =>
                     '<div style="margin-bottom:8px;">'
-                    + duplicateFileLine(g.keep, '✅ keep  ', '#7ddf90')
-                    + g.remove.map(r => duplicateFileLine(r, '🗑 remove', '#f8a5b0')).join('')
+                    + duplicateFileLine(g.keep, '✅ keep  ', 'var(--ok-text)')
+                    + g.remove.map(r => duplicateFileLine(r, '🗑 remove', 'var(--danger-text)')).join('')
                     + '</div>'
                 ).join('');
                 if (p.groups_truncated) {
-                    html += '<div style="font-size:0.85em;color:#606070;margin-top:6px;">…and more groups not shown</div>';
+                    html += '<div style="font-size:0.85em;color:var(--text-faint);margin-top:6px;">…and more groups not shown</div>';
                 }
                 html += '</div>';
-                html += `<button class="btn" style="margin-top:12px;background:rgba(220,53,69,0.15);color:#f8a5b0;border:1px solid rgba(220,53,69,0.35);"`
+                html += `<button class="btn" style="margin-top:12px;background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.35);"`
                     + ` onclick="applyDuplicates(${p.candidate_count})">🗑 Delete these ${p.candidate_count} duplicate file(s)</button>`;
                 out.innerHTML = html;
             } catch (e) {
-                out.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(describeFetchError(e))}</div>`;
+                out.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(describeFetchError(e))}</div>`;
             } finally {
                 btn.disabled = false;
             }
@@ -2741,16 +2741,16 @@ async function findPlexLibraries() {
                         }, 180000);
                         const data = await resp.json();
                         if (!data.success) {
-                            out.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(data.error || 'failed')}</div>`;
+                            out.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error || 'failed')}</div>`;
                             return;
                         }
                         const gb = (data.freed_bytes / (1024 ** 3)).toFixed(2);
-                        let html = `<div style="color:#7ddf90;">✅ Deleted ${data.deleted_count} duplicate file(s), freed ${gb} GB.</div>`;
+                        let html = `<div style="color:var(--ok-text);">✅ Deleted ${data.deleted_count} duplicate file(s), freed ${gb} GB.</div>`;
                         if ((data.failed || []).length) {
-                            html += `<div style="color:#f8a5b0;margin-top:6px;">${data.failed.length} deletion(s) failed.</div>`;
+                            html += `<div style="color:var(--danger-text);margin-top:6px;">${data.failed.length} deletion(s) failed.</div>`;
                         }
                         if ((data.skipped || []).length) {
-                            html += `<div style="color:#f0c674;margin-top:6px;">${data.skipped.length} skipped for safety (the copy to keep was missing).</div>`;
+                            html += `<div style="color:var(--warn-text);margin-top:6px;">${data.skipped.length} skipped for safety (the copy to keep was missing).</div>`;
                         }
                         if (data.remaining) {
                             html += `<div style="margin-top:6px;">${data.remaining} more remain — scan again to continue.</div>`;
@@ -2760,7 +2760,7 @@ async function findPlexLibraries() {
                         showToast(`✅ Freed ${gb} GB`, 'success');
                         loadDashboardStats();
                     } catch (e) {
-                        out.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(describeFetchError(e))}</div>`;
+                        out.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(describeFetchError(e))}</div>`;
                     }
                 }
             );
@@ -2773,7 +2773,7 @@ async function findPlexLibraries() {
                 const resp = await fetch('/api/system/health');
                 const data = await resp.json();
                 if (data.error) {
-                    list.innerHTML = `<div style="color:#f8a5b0;">${escapeHtml(data.error)}</div>`;
+                    list.innerHTML = `<div style="color:var(--danger-text);">${escapeHtml(data.error)}</div>`;
                     return;
                 }
 
@@ -2797,23 +2797,23 @@ async function findPlexLibraries() {
                     // A missing optional item is information, not a fault —
                     // painting it red would imply something is broken.
                     const icon = ok ? '✅' : (r.optional ? 'ℹ️' : '❌');
-                    const color = ok ? '#7ddf90' : (r.optional ? '#9090a0' : '#f8a5b0');
+                    const color = ok ? 'var(--ok-text)' : (r.optional ? 'var(--text-muted)' : 'var(--danger-text)');
                     let detail = ok ? 'found' : 'not found';
                     if (ok && info.version) detail = `v${escapeHtml(info.version)}`;
                     if (info.detail) detail = escapeHtml(info.detail);
-                    if (ok && info.path && !info.detail) detail += ` <span style="color:#606070;">(${escapeHtml(info.path)})</span>`;
-                    html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:6px;">
+                    if (ok && info.path && !info.detail) detail += ` <span style="color:var(--text-faint);">(${escapeHtml(info.path)})</span>`;
+                    html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgb(var(--ov) / 0.03);border-radius:6px;">
                         <div>
                             <span style="color:${color};">${icon}</span>
                             <strong style="margin-left:4px;">${escapeHtml(r.label)}</strong>
-                            <span style="color:#707080;font-size:0.85em;"> — ${escapeHtml(r.why)}</span>
+                            <span style="color:var(--text-faint);font-size:0.85em;"> — ${escapeHtml(r.why)}</span>
                         </div>
-                        <div style="font-size:0.85em;color:#8888a0;">${detail}</div>
+                        <div style="font-size:0.85em;color:var(--text-muted);">${detail}</div>
                     </div>`;
                 });
                 list.innerHTML = html;
             } catch (e) {
-                list.innerHTML = `<div style="color:#f8a5b0;">Failed to check system health: ${escapeHtml(e.message)}</div>`;
+                list.innerHTML = `<div style="color:var(--danger-text);">Failed to check system health: ${escapeHtml(e.message)}</div>`;
             }
         }
 
@@ -2825,31 +2825,31 @@ async function findPlexLibraries() {
             const resultEl = document.getElementById('conversion-result');
             btn.disabled = true;
             btn.textContent = '⏳ Scanning...';
-            resultEl.innerHTML = '<div style="color:#e9c46a;">⏳ Scanning your library for non-compatible videos...</div>';
+            resultEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Scanning your library for non-compatible videos...</div>';
 
             try {
                 const resp = await fetch('/api/conversion/scan', { method: 'POST' });
                 const data = await resp.json();
                 if (data.error) {
-                    resultEl.innerHTML = `<div style="color:#f8a5b0;">❌ ${escapeHtml(data.error)}</div>`;
+                    resultEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error)}</div>`;
                     return;
                 }
-                let html = `<div style="padding:12px;background:rgba(255,255,255,0.03);border-radius:8px;">
-                    <div style="font-size:0.9em;color:#c0c0d0;">
+                let html = `<div style="padding:12px;background:rgb(var(--ov) / 0.03);border-radius:8px;">
+                    <div style="font-size:0.9em;color:var(--text-soft);">
                         ${data.needs_conversion === 0
                             ? '✅ Everything is already Plex-compatible.'
-                            : `⚠️ <strong style="color:#e9c46a;">${data.needs_conversion}</strong> video(s) need conversion.`}
+                            : `⚠️ <strong style="color:var(--warn-text);">${data.needs_conversion}</strong> video(s) need conversion.`}
                     </div>`;
                 if (data.files && data.files.length > 0) {
-                    html += '<div style="margin-top:8px;font-size:0.78em;color:#8888a0;max-height:200px;overflow-y:auto;">';
+                    html += '<div style="margin-top:8px;font-size:0.78em;color:var(--text-muted);max-height:200px;overflow-y:auto;">';
                     data.files.forEach(f => { html += `<div style="margin-bottom:2px;">${escapeHtml(f)}</div>`; });
-                    if (data.truncated) html += '<div style="color:#707080;">...and more</div>';
+                    if (data.truncated) html += '<div style="color:var(--text-faint);">...and more</div>';
                     html += '</div>';
                 }
                 html += '</div>';
                 resultEl.innerHTML = html;
             } catch (e) {
-                resultEl.innerHTML = `<div style="color:#f8a5b0;">Error: ${escapeHtml(e.message)}</div>`;
+                resultEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
                 btn.textContent = '🔍 Scan Library';
@@ -2931,13 +2931,13 @@ async function findPlexLibraries() {
                     document.getElementById('conversion-start-btn').disabled = false;
                     if (total > 0) {
                         const resultEl = document.getElementById('conversion-result');
-                        let html = `<div style="padding:12px;background:rgba(255,255,255,0.03);border-radius:8px;">
-                            <div style="font-size:0.9em;color:#c0c0d0;">
-                                ✅ Converted: <span style="color:#7ddf90;">${data.converted}</span> |
-                                ❌ Failed: <span style="color:#f8a5b0;">${data.failed}</span>
+                        let html = `<div style="padding:12px;background:rgb(var(--ov) / 0.03);border-radius:8px;">
+                            <div style="font-size:0.9em;color:var(--text-soft);">
+                                ✅ Converted: <span style="color:var(--ok-text);">${data.converted}</span> |
+                                ❌ Failed: <span style="color:var(--danger-text);">${data.failed}</span>
                             </div>`;
                         if (data.errors && data.errors.length > 0) {
-                            html += '<div style="margin-top:8px;font-size:0.78em;color:#f8a5b0;max-height:150px;overflow-y:auto;">';
+                            html += '<div style="margin-top:8px;font-size:0.78em;color:var(--danger-text);max-height:150px;overflow-y:auto;">';
                             data.errors.forEach(err => { html += `<div style="margin-bottom:2px;">${escapeHtml(err)}</div>`; });
                             html += '</div>';
                         }

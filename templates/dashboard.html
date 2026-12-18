@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vidshelf - Dashboard</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+    <script>try{var t=localStorage.getItem('vidshelf-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}</script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
 </head>
 <body>
@@ -75,19 +77,19 @@
                 <p>Overview of your YouTube media automation</p>
             </div>
 
-            <div id="getting-started-card" style="display:none;background:rgba(233,69,96,0.06);border:1px solid rgba(233,69,96,0.2);border-radius:10px;padding:18px 20px;margin-bottom:20px;position:relative;">
-                <button onclick="dismissGettingStarted()" title="Dismiss" style="position:absolute;top:12px;right:14px;background:none;border:none;color:#8888a0;font-size:1.1em;cursor:pointer;line-height:1;">✕</button>
+            <div id="getting-started-card" style="display:none;background:rgb(var(--accent-rgb) / 0.06);border:1px solid rgb(var(--accent-rgb) / 0.2);border-radius:10px;padding:18px 20px;margin-bottom:20px;position:relative;">
+                <button onclick="dismissGettingStarted()" title="Dismiss" style="position:absolute;top:12px;right:14px;background:none;border:none;color:var(--text-muted);font-size:1.1em;cursor:pointer;line-height:1;">✕</button>
                 <h3 style="margin:0 0 4px 0;font-size:1.05em;">👋 Getting Started</h3>
                 <p class="text-muted" style="margin:0 0 12px 0;font-size:0.88em;">A few things to try to get the most out of Vidshelf:</p>
                 <div style="display:flex;flex-direction:column;gap:8px;">
                     <div id="gs-step-channel" class="gs-step" style="cursor:pointer;font-size:0.9em;" onclick="navigateTo('channels')">
-                        <span class="gs-step-icon">⬜</span> Add a YouTube channel to monitor — <span style="color:#8888a0;">Channels page</span>
+                        <span class="gs-step-icon">⬜</span> Add a YouTube channel to monitor — <span style="color:var(--text-muted);">Channels page</span>
                     </div>
                     <div id="gs-step-download" class="gs-step" style="cursor:pointer;font-size:0.9em;" onclick="navigateTo('music-videos')">
-                        <span class="gs-step-icon">⬜</span> Download your first video — try the <span style="color:#8888a0;">Music Videos</span> search
+                        <span class="gs-step-icon">⬜</span> Download your first video — try the <span style="color:var(--text-muted);">Music Videos</span> search
                     </div>
                     <div id="gs-step-plex" class="gs-step" style="cursor:pointer;font-size:0.9em;" onclick="navigateTo('settings')">
-                        <span class="gs-step-icon">⬜</span> (Optional) Connect Plex for automatic artwork, collections &amp; title cards — <span style="color:#8888a0;">Settings page</span>
+                        <span class="gs-step-icon">⬜</span> (Optional) Connect Plex for automatic artwork, collections &amp; title cards — <span style="color:var(--text-muted);">Settings page</span>
                     </div>
                 </div>
             </div>
@@ -237,8 +239,8 @@
                 <div style="max-width:600px;margin-bottom:20px;">
                     <div style="display:flex;gap:10px;">
                         <input type="text" id="music-video-search-input" placeholder="Search for an artist... (e.g. Foo Fighters)" 
-                               style="flex:1;padding:12px 16px;background:#0f0f1a;border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#e0e0e0;font-size:1em;transition:border-color 0.2s;" 
-                               onfocus="this.style.borderColor='#e94560'" onblur="this.style.borderColor='rgba(255,255,255,0.1)'">
+                               style="flex:1;padding:12px 16px;background:var(--bg);border:1px solid rgb(var(--ov) / 0.1);border-radius:8px;color:var(--text);font-size:1em;transition:border-color 0.2s;" 
+                               onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='rgb(var(--ov) / 0.1)'">
                         <button class="btn btn-primary" onclick="searchMusicVideos()" id="music-video-search-btn" style="padding:12px 28px;">🔍 Search</button>
                     </div>
                     <div class="help-text" style="margin-top:8px;">Searches YouTube for official music videos, ranked by quality signals (official channel, views, title quality)</div>
@@ -253,10 +255,10 @@
                      says "loaded results" for that reason - filtering cannot
                      reach results that have not been paged in yet. -->
                 <div id="music-video-controls" style="display:none;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px;">
-                    <label style="display:flex;align-items:center;gap:6px;font-size:0.85em;color:#8888a0;">
+                    <label style="display:flex;align-items:center;gap:6px;font-size:0.85em;color:var(--text-muted);">
                         Sort
                         <select id="music-video-sort" onchange="onMusicVideoSortChange()"
-                                style="padding:7px 10px;background:#0f0f1a;border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:#e0e0e0;font-size:0.95em;">
+                                style="padding:7px 10px;background:var(--bg);border:1px solid rgb(var(--ov) / 0.1);border-radius:6px;color:var(--text);font-size:0.95em;">
                             <option value="score">Best match</option>
                             <option value="views">Most viewed</option>
                             <option value="duration">Longest</option>
@@ -266,18 +268,18 @@
                     <div style="position:relative;flex:1;min-width:180px;max-width:320px;">
                         <input type="text" id="music-video-filter-input" placeholder="Filter loaded results..."
                                oninput="onMusicVideoFilterInput()"
-                               style="width:100%;padding:7px 28px 7px 10px;background:#0f0f1a;border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:#e0e0e0;font-size:0.95em;">
+                               style="width:100%;padding:7px 28px 7px 10px;background:var(--bg);border:1px solid rgb(var(--ov) / 0.1);border-radius:6px;color:var(--text);font-size:0.95em;">
                         <button id="music-video-filter-clear" onclick="clearMusicVideoFilter()" title="Clear filter"
-                                style="display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:#8888a0;cursor:pointer;font-size:1em;line-height:1;padding:2px 4px;">&times;</button>
+                                style="display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1em;line-height:1;padding:2px 4px;">&times;</button>
                     </div>
 
-                    <label style="display:flex;align-items:center;gap:6px;font-size:0.85em;color:#8888a0;cursor:pointer;">
+                    <label style="display:flex;align-items:center;gap:6px;font-size:0.85em;color:var(--text-muted);cursor:pointer;">
                         <input type="checkbox" id="music-video-hide-downloaded" onchange="applyMusicVideoFilter()"
                                style="cursor:pointer;">
                         Hide already downloaded
                     </label>
                 </div>
-                <div id="music-video-filter-summary" style="font-size:0.85em;color:#8888a0;margin-bottom:12px;"></div>
+                <div id="music-video-filter-summary" style="font-size:0.85em;color:var(--text-muted);margin-bottom:12px;"></div>
 
                 <div id="music-video-search-status" style="min-height:60px;"></div>
                 <div id="music-video-results" class="video-grid"></div>
@@ -371,7 +373,7 @@
                             <input type="text" id="settings-plex-path" placeholder="D:\PlexMedia\YouTube or \\server\share\videos" autocomplete="off" style="font-family:Consolas,monospace;flex:1;">
                             <button class="btn btn-secondary btn-sm" onclick="openFolderBrowser('settings-plex-path')" title="Browse folders" style="white-space:nowrap;display:flex;align-items:center;gap:4px;">📁 Browse</button>
                         </div>
-                        <div class="help-text">Current: <span id="plex-base-path-display" style="color:#c0c0d0;font-family:Consolas,monospace;"></span></div>
+                        <div class="help-text">Current: <span id="plex-base-path-display" style="color:var(--text-soft);font-family:Consolas,monospace;"></span></div>
                     </div>
                     <button class="btn btn-primary" onclick="savePlexBasePath()">💾 Save Base Path</button>
                 </div>
@@ -393,7 +395,7 @@
                             <input type="text" id="settings-music-video-path" placeholder="D:\PlexMedia\MusicVideos or ./downloads/music_videos" autocomplete="off" style="font-family:Consolas,monospace;flex:1;">
                             <button class="btn btn-secondary btn-sm" onclick="openFolderBrowser('settings-music-video-path')" title="Browse folders" style="white-space:nowrap;display:flex;align-items:center;gap:4px;">📁 Browse</button>
                         </div>
-                        <div class="help-text">Current: <span id="music-video-path-display" style="color:#c0c0d0;font-family:Consolas,monospace;"></span></div>
+                        <div class="help-text">Current: <span id="music-video-path-display" style="color:var(--text-soft);font-family:Consolas,monospace;"></span></div>
                         <div class="help-text">Where music videos are downloaded to, and the folder Vidshelf watches for artist artwork and Plex collections.</div>
                         <div id="music-path-conflict" style="display:none;"></div>
                     </div>
@@ -414,40 +416,40 @@
                     <div class="loading"><div class="spinner"></div><p>Checking Plex connection...</p></div>
                 </div>
                 <div id="plex-oauth-section" style="display:none;">
-                    <div style="background:#0f0f1a;border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:20px;margin-bottom:16px;">
+                    <div style="background:var(--bg);border:1px solid rgb(var(--ov) / 0.06);border-radius:8px;padding:20px;margin-bottom:16px;">
                         <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
                             <span style="font-size:1.5em;">🔑</span>
                             <div>
-                                <div style="font-weight:600;color:#fff;">Step 1: Authenticate with Plex</div>
-                                <div style="font-size:0.85em;color:#8888a0;">Click the button below to open Plex's secure login page</div>
+                                <div style="font-weight:600;color:var(--text-strong);">Step 1: Authenticate with Plex</div>
+                                <div style="font-size:0.85em;color:var(--text-muted);">Click the button below to open Plex's secure login page</div>
                             </div>
                         </div>
                         <button class="btn btn-primary" onclick="startPlexOAuth()" id="plex-oauth-btn">
                             🔗 Connect to Plex
                         </button>
-                        <div id="plex-oauth-status" style="margin-top:12px;font-size:0.9em;color:#8888a0;"></div>
+                        <div id="plex-oauth-status" style="margin-top:12px;font-size:0.9em;color:var(--text-muted);"></div>
                     </div>
                     <div id="plex-server-section" style="display:none;">
-                        <div style="background:#0f0f1a;border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:20px;margin-bottom:16px;">
+                        <div style="background:var(--bg);border:1px solid rgb(var(--ov) / 0.06);border-radius:8px;padding:20px;margin-bottom:16px;">
                             <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
                                 <span style="font-size:1.5em;">🖥</span>
                                 <div>
-                                    <div style="font-weight:600;color:#fff;">Step 2: Select Plex Server</div>
-                                    <div style="font-size:0.85em;color:#8888a0;">Choose which Plex server to use</div>
+                                    <div style="font-weight:600;color:var(--text-strong);">Step 2: Select Plex Server</div>
+                                    <div style="font-size:0.85em;color:var(--text-muted);">Choose which Plex server to use</div>
                                 </div>
                             </div>
                             <div id="plex-server-list"></div>
-                            <div id="plex-server-selected" style="display:none;margin-top:12px;padding:12px;background:rgba(40,167,69,0.1);border:1px solid rgba(40,167,69,0.2);border-radius:6px;">
-                                <div style="color:#7ddf90;font-weight:500;">✅ Connected to: <span id="plex-server-name"></span></div>
-                                <div style="font-size:0.85em;color:#8888a0;margin-top:4px;">Server URL: <span id="plex-server-url" style="font-family:Consolas,monospace;color:#c0c0d0;"></span></div>
+                            <div id="plex-server-selected" style="display:none;margin-top:12px;padding:12px;background:rgb(var(--ok-rgb) / 0.1);border:1px solid rgb(var(--ok-rgb) / 0.2);border-radius:6px;">
+                                <div style="color:var(--ok-text);font-weight:500;">✅ Connected to: <span id="plex-server-name"></span></div>
+                                <div style="font-size:0.85em;color:var(--text-muted);margin-top:4px;">Server URL: <span id="plex-server-url" style="font-family:Consolas,monospace;color:var(--text-soft);"></span></div>
                             </div>
                         </div>
-                        <div style="background:#0f0f1a;border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:20px;margin-bottom:16px;">
+                        <div style="background:var(--bg);border:1px solid rgb(var(--ov) / 0.06);border-radius:8px;padding:20px;margin-bottom:16px;">
                             <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
                                 <span style="font-size:1.5em;">📚</span>
                                 <div>
-                                    <div style="font-weight:600;color:#fff;">Step 3: Choose Library</div>
-                                    <div style="font-size:0.85em;color:#8888a0;">Find your Music Videos library and confirm it's the right one before saving</div>
+                                    <div style="font-weight:600;color:var(--text-strong);">Step 3: Choose Library</div>
+                                    <div style="font-size:0.85em;color:var(--text-muted);">Find your Music Videos library and confirm it's the right one before saving</div>
                                 </div>
                             </div>
                             <button class="btn btn-secondary" onclick="findPlexLibraries()" id="plex-discover-btn">
@@ -463,20 +465,20 @@
                                     💾 Save Selected Library
                                 </button>
                             </div>
-                            <div id="plex-library-status" style="margin-top:12px;font-size:0.9em;color:#8888a0;"></div>
+                            <div id="plex-library-status" style="margin-top:12px;font-size:0.9em;color:var(--text-muted);"></div>
                         </div>
                     </div>
                 </div>
                 <div id="plex-connected-section" style="display:none;">
-                    <div style="background:rgba(40,167,69,0.08);border:1px solid rgba(40,167,69,0.2);border-radius:8px;padding:16px;margin-bottom:16px;">
+                    <div style="background:rgb(var(--ok-rgb) / 0.08);border:1px solid rgb(var(--ok-rgb) / 0.2);border-radius:8px;padding:16px;margin-bottom:16px;">
                         <div style="display:flex;align-items:center;gap:10px;">
                             <span style="font-size:1.3em;">✅</span>
                             <div>
-                                <div style="font-weight:600;color:#7ddf90;">Plex Connected</div>
-                                <div style="font-size:0.85em;color:#8888a0;">
-                                    Account: <span id="plex-account-name" style="color:#c0c0d0;"></span> |
-                                    Server: <span id="plex-connected-server" style="color:#c0c0d0;"></span> |
-                                    Library Key: <span id="plex-library-key" style="color:#c0c0d0;font-family:Consolas,monospace;"></span>
+                                <div style="font-weight:600;color:var(--ok-text);">Plex Connected</div>
+                                <div style="font-size:0.85em;color:var(--text-muted);">
+                                    Account: <span id="plex-account-name" style="color:var(--text-soft);"></span> |
+                                    Server: <span id="plex-connected-server" style="color:var(--text-soft);"></span> |
+                                    Library Key: <span id="plex-library-key" style="color:var(--text-soft);font-family:Consolas,monospace;"></span>
                                 </div>
                             </div>
                         </div>
@@ -497,7 +499,7 @@
                         <button class="btn btn-secondary" onclick="dedupePlexCollections()" id="plex-dedupe-btn">
                             🧬 Remove Duplicate Collections
                         </button>
-                        <button class="btn" style="background:rgba(220,53,69,0.12);color:#f8a5b0;border:1px solid rgba(220,53,69,0.25);" onclick="disconnectPlex()">
+                        <button class="btn" style="background:rgb(var(--danger-rgb) / 0.12);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.25);" onclick="disconnectPlex()">
                             🔌 Disconnect Plex
                         </button>
                     </div>
@@ -528,14 +530,14 @@
                 </div>
                 <div id="conversion-result" style="margin-top:16px;"></div>
                 <div id="conversion-progress" style="margin-top:16px;display:none;">
-                    <div style="display:flex;justify-content:space-between;font-size:0.85em;color:#8888a0;margin-bottom:6px;">
+                    <div style="display:flex;justify-content:space-between;font-size:0.85em;color:var(--text-muted);margin-bottom:6px;">
                         <span id="conversion-progress-label">Converting...</span>
                         <span id="conversion-progress-count"></span>
                     </div>
-                    <div style="height:8px;background:rgba(255,255,255,0.08);border-radius:4px;overflow:hidden;">
-                        <div id="conversion-progress-bar" style="height:100%;width:0%;background:#e94560;border-radius:4px;transition:width 0.5s ease;"></div>
+                    <div style="height:8px;background:rgb(var(--ov) / 0.08);border-radius:4px;overflow:hidden;">
+                        <div id="conversion-progress-bar" style="height:100%;width:0%;background:var(--accent);border-radius:4px;transition:width 0.5s ease;"></div>
                     </div>
-                    <div id="conversion-current-file" style="font-size:0.78em;color:#707080;margin-top:6px;word-break:break-all;"></div>
+                    <div id="conversion-current-file" style="font-size:0.78em;color:var(--text-faint);margin-top:6px;word-break:break-all;"></div>
                 </div>
             </div>
 
@@ -552,7 +554,7 @@
                     <div class="loading"><div class="spinner"></div></div>
                 </div>
 
-                <div style="margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.06);">
+                <div style="margin-top:18px;padding-top:16px;border-top:1px solid rgb(var(--ov) / 0.06);">
                     <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
                         <input type="checkbox" id="settings-update-check"
                                onchange="setUpdateCheckEnabled(this.checked)"
@@ -601,7 +603,7 @@
                         🔄 Check now
                     </button>
                 </div>
-                <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06);">
+                <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-top:14px;padding-top:14px;border-top:1px solid rgb(var(--ov) / 0.06);">
                     <div class="form-group" style="margin:0;">
                         <label for="monitor-listing">Consider newest N per channel</label>
                         <input type="number" id="monitor-listing" min="1" step="10"
@@ -706,7 +708,7 @@
                         🔍 Preview what would be deleted
                     </button>
                 </div>
-                <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06);">
+                <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin-top:14px;padding-top:14px;border-top:1px solid rgb(var(--ov) / 0.06);">
                     <input type="checkbox" id="retention-auto" onchange="saveRetentionConfig()"
                            style="margin-top:3px;flex-shrink:0;">
                     <span>
@@ -760,9 +762,9 @@
                 <p class="text-muted mb-12">
                     Clears the record of which videos have been downloaded. 
                     This will allow "New Only" mode to re-download previously skipped videos.
-                    <strong style="color:#e0e0e0;">Files are NOT deleted.</strong>
+                    <strong style="color:var(--text);">Files are NOT deleted.</strong>
                 </p>
-                <button class="btn" style="background:rgba(220,53,69,0.15);color:#f8a5b0;border:1px solid rgba(220,53,69,0.3);" onclick="confirmClearDownloads()">🗑 Clear Download History</button>
+                <button class="btn" style="background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.3);" onclick="confirmClearDownloads()">🗑 Clear Download History</button>
             </div>
 
             <!-- System Info -->
@@ -810,7 +812,7 @@
                         <button class="btn btn-primary" id="swap-art-swap-btn" onclick="swapArtwork()" style="margin-left:8px;">🔁 Swap Artwork</button>
                     </div>
                     <div style="flex:0 0 auto;">
-                        <label style="display:block;font-size:0.85em;color:#9090a0;margin-bottom:6px;font-weight:500;">Current Artwork</label>
+                        <label style="display:block;font-size:0.85em;color:var(--text-muted);margin-bottom:6px;font-weight:500;">Current Artwork</label>
                         <img id="swap-art-current-preview" class="artwork-preview-current" style="display:none;">
                         <div id="swap-art-current-empty" class="help-text">Select an artist to preview its current artwork.</div>
                     </div>
@@ -845,7 +847,7 @@
             </div>
             <div class="form-group">
                 <label for="channel-download-mode">Download Mode</label>
-                <select id="channel-download-mode" style="width:100%;padding:10px 12px;background:#0f0f1a;border:1px solid rgba(255, 255, 255, 0.1);border-radius:6px;color:#e0e0e0;font-size:0.95em;">
+                <select id="channel-download-mode" style="width:100%;padding:10px 12px;background:var(--bg);border:1px solid rgb(var(--ov) / 0.1);border-radius:6px;color:var(--text);font-size:0.95em;">
                     <option value="manual">Manual — I choose which videos to download</option>
                     <option value="new">New Only — Automatically download new videos</option>
                     <option value="all">All Videos — Download every video from channel</option>
@@ -867,10 +869,10 @@
                 <button class="modal-close" onclick="closeFolderBrowser()">✕</button>
             </div>
             <div style="display:flex;gap:8px;margin-bottom:12px;">
-                <input type="text" id="folder-browser-input" placeholder="Enter path directly — e.g. D:\Media, \\server\share\folder" autocomplete="off" style="flex:1;padding:8px 12px;background:#0f0f1a;border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:#e0e0e0;font-family:Consolas,monospace;font-size:0.85em;">
+                <input type="text" id="folder-browser-input" placeholder="Enter path directly — e.g. D:\Media, \\server\share\folder" autocomplete="off" style="flex:1;padding:8px 12px;background:var(--bg);border:1px solid rgb(var(--ov) / 0.1);border-radius:6px;color:var(--text);font-family:Consolas,monospace;font-size:0.85em;">
                 <button class="btn btn-secondary btn-sm" onclick="goToFolderBrowserPath()" style="display:flex;align-items:center;gap:4px;">➡️ Go</button>
             </div>
-            <div style="background:#0f0f1a;padding:10px 14px;border-radius:6px;margin-bottom:12px;font-size:0.85em;color:#c0c0d0;font-family:Consolas,monospace;word-break:break-all;" id="folder-browser-path">
+            <div style="background:var(--bg);padding:10px 14px;border-radius:6px;margin-bottom:12px;font-size:0.85em;color:var(--text-soft);font-family:Consolas,monospace;word-break:break-all;" id="folder-browser-path">
                 /
             </div>
             <div id="folder-browser-list" style="max-height:300px;overflow-y:auto;">
@@ -890,10 +892,10 @@
             <h3>⚠️ Confirm</h3>
             <button class="modal-close" id="confirm-modal-close">✕</button>
         </div>
-        <p id="confirm-message" style="color:#c0c0d0;font-size:0.95em;line-height:1.5;margin-bottom:8px;"></p>
+        <p id="confirm-message" style="color:var(--text-soft);font-size:0.95em;line-height:1.5;margin-bottom:8px;"></p>
         <div class="modal-footer">
             <button class="btn btn-secondary" id="confirm-cancel-btn">Cancel</button>
-            <button class="btn btn-primary" id="confirm-action-btn" style="background:#dc3545;">Confirm</button>
+            <button class="btn btn-primary" id="confirm-action-btn" style="background:var(--danger);">Confirm</button>
         </div>
     </div>
 </div>

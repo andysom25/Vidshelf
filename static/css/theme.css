@@ -1,0 +1,136 @@
+/* Vidshelf design tokens (v2.0.0).
+
+   Every colour in dashboard.css, dashboard.html, dashboard.js and login.html comes
+   from here. tests/test_theme.py fails the build if a new hard-coded colour appears
+   in them, so the light and dark themes cannot drift apart again.
+
+   Three states: no data-theme attribute follows the operating system; data-theme
+   "dark" or "light" is the person's explicit choice (stored in localStorage by
+   static/js/theme.js). The dark block is first so that it is the fallback for any
+   browser that does not understand prefers-color-scheme.
+
+   *-rgb tokens are space-separated channels so call sites can write
+   rgb(var(--accent-rgb) / 0.2). --ov is the "overlay" colour: white on dark, ink on
+   light, which is how the many translucent borders and hover fills flip. */
+
+:root {
+    color-scheme: dark;
+    --bg: #0f0f1a;
+    --surface: #1a1a2e;
+    --text: #e0e0e0;
+    --text-strong: #ffffff;
+    --text-soft: #c0c0d0;
+    --text-muted: #8888a0;
+    --text-faint: #6c6c80;
+    --accent: #e94560;
+    --accent-hover: #d63851;
+    --accent-deep: #c81e45;
+    --on-accent: #ffffff;
+    --danger: #dc3545;
+    --danger-text: #f8a5b0;
+    --ok-text: #7ddf90;
+    --warn-text: #f0c674;
+    --info-text: #8dd7e5;
+    --orange-text: #e9a06a;
+    --blue-text: #45aae9;
+    --teal-text: #45e9c4;
+    --ov: 255 255 255;
+    --accent-rgb: 233 69 96;
+    --danger-rgb: 220 53 69;
+    --ok-rgb: 40 167 69;
+    --info-rgb: 23 162 184;
+    --warn-rgb: 233 196 106;
+    --toast-ok-bg: #1a3a2a;
+    --toast-info-bg: #1a2a3a;
+    --toast-err-bg: #3a1a1a;
+    --login-1: #1a1a2e;
+    --login-2: #16213e;
+    --login-3: #0f3460;
+    --focus: #8dd7e5;
+}
+
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+        color-scheme: light;
+        --bg: #f1f2f7;
+        --surface: #ffffff;
+        --text: #1d2033;
+        --text-strong: #0d0f1c;
+        --text-soft: #3f4360;
+        --text-muted: #5b5f78;
+        --text-faint: #767a92;
+        --accent: #c2304a;
+        --accent-hover: #a82740;
+        --accent-deep: #8e1f37;
+        --on-accent: #ffffff;
+        --danger: #c42b3c;
+        --danger-text: #b3263a;
+        --ok-text: #1b7040;
+        --warn-text: #8a5a00;
+        --info-text: #0b6a80;
+        --orange-text: #b4531c;
+        --blue-text: #1f64b0;
+        --teal-text: #0b7a68;
+        --ov: 22 24 50;
+        --accent-rgb: 194 48 74;
+        --danger-rgb: 196 43 60;
+        --ok-rgb: 27 112 64;
+        --info-rgb: 11 106 128;
+        --warn-rgb: 138 90 0;
+        --toast-ok-bg: #e3f4e9;
+        --toast-info-bg: #e1f1f5;
+        --toast-err-bg: #fbe4e7;
+        --login-1: #f6f7fb;
+        --login-2: #e9ecf6;
+        --login-3: #dde2f1;
+        --focus: #1f64b0;
+    }
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f1f2f7;
+    --surface: #ffffff;
+    --text: #1d2033;
+    --text-strong: #0d0f1c;
+    --text-soft: #3f4360;
+    --text-muted: #5b5f78;
+    --text-faint: #767a92;
+    --accent: #c2304a;
+    --accent-hover: #a82740;
+    --accent-deep: #8e1f37;
+    --on-accent: #ffffff;
+    --danger: #c42b3c;
+    --danger-text: #b3263a;
+    --ok-text: #1b7040;
+    --warn-text: #8a5a00;
+    --info-text: #0b6a80;
+    --orange-text: #b4531c;
+    --blue-text: #1f64b0;
+    --teal-text: #0b7a68;
+    --ov: 22 24 50;
+    --accent-rgb: 194 48 74;
+    --danger-rgb: 196 43 60;
+    --ok-rgb: 27 112 64;
+    --info-rgb: 11 106 128;
+    --warn-rgb: 138 90 0;
+    --toast-ok-bg: #e3f4e9;
+    --toast-info-bg: #e1f1f5;
+    --toast-err-bg: #fbe4e7;
+    --login-1: #f6f7fb;
+    --login-2: #e9ecf6;
+    --login-3: #dde2f1;
+    --focus: #1f64b0;
+}
+
+/* Visible keyboard focus everywhere, without showing a ring on mouse clicks. */
+:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+    }
+}

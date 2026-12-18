@@ -37,6 +37,7 @@ jobs:
           python tests/test_routes.py
           python tests/test_scheduler.py
           python tests/test_duplicates.py
+          python tests/test_theme.py
           python tests/test_notify.py
           python tests/test_media.py
           python tests/test_downloads.py
