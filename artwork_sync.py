@@ -864,8 +864,8 @@ def generate_title_card(artist_name, song_title, artist_path, output_path, size=
         artist_font = _load_font(int(w * 0.045), bold=False)
         line_gap = int(w * 0.02)
 
-        title_lines = _wrap_text(draw, song_title, title_font, text_width, max_lines=3)
-        artist_lines = _wrap_text(draw, artist_name.upper(), artist_font, text_width, max_lines=1)
+        title_lines = _wrap_text(draw, titles.card_safe_text(song_title), title_font, text_width, max_lines=3)
+        artist_lines = _wrap_text(draw, titles.card_safe_text(artist_name).upper(), artist_font, text_width, max_lines=1)
 
         block_height = sum(_line_height(draw, l, title_font) + line_gap for l in title_lines)
         block_height += int(w * 0.03)

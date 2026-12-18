@@ -286,6 +286,17 @@ def test_retitle_respects_word_boundaries():
     assert how == 'added artist' and title == 'Muse - Museum - Something'
 
 
+def test_card_text_swaps_lookalike_punctuation_for_characters_the_font_can_draw():
+    from titles import card_safe_text as c
+    assert c('Old Enough (video w\u2044 dead card)') == 'Old Enough (video w/ dead card)'
+    assert c('Best \u29f8 Live') == 'Best / Live'
+    assert c('\uff02Rotten Hell\uff02') == '"Rotten Hell"'       # full-width quotes via NFKC
+    assert c('Metallica\uff1a One') == 'Metallica: One'
+    assert c('Plain Title (HD)') == 'Plain Title (HD)' and c('') == '' and c(None) == ''
+    # Real letters, including accented ones, are left alone.
+    assert c('ROSAL\u00cdA') == 'ROSAL\u00cdA'
+
+
 def main():
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
     failures = 0
