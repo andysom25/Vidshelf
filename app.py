@@ -583,6 +583,46 @@ def api_download():
     _DOWNLOAD_EXECUTOR.submit(_do_download)
     return jsonify({'success': True, 'message': f'Download started for {video_id}', 'video_id': video_id})
 
+@app.route('/api/overview/status')
+@require_auth
+def api_overview_status():
+    """What the Overview's activity line and "needs attention" strip show.
+
+    One cheap call -- it reads in-memory and small-file state only, never walks the
+    library and never touches the network -- so the Overview can poll it every
+    minute without costing anything on a NAS. Artwork gaps are not here on purpose:
+    they come from the library scan the page already loads.
+    """
+    counts = {'active': 0, 'queued': 0, 'failed': 0}
+    day_ago = time.time() - 86400
+    for entry in get_active_downloads():
+        status = entry.get('status')
+        if status == 'queued':
+            counts['queued'] += 1
+        elif status in ('downloading', 'converting'):
+            counts['active'] += 1
+        elif status == 'error' and (entry.get('completed_at') or 0) >= day_ago:
+            counts['failed'] += 1  # failures from the last day; older ones are history
+    monitor = _CHANNEL_MONITOR.status()
+    config = load_config()
+    update = updates.get_status(APP_VERSION, enabled=config.get('update_check_enabled', True))
+    return jsonify({
+        'downloads': counts,
+        'monitor': {
+            'enabled': bool(monitor.get('enabled')),
+            'running': bool(monitor.get('running')),
+            'last_run': monitor.get('last_run'),
+            'next_run': monitor.get('next_run'),
+            'last_error': monitor.get('last_error'),
+        },
+        'update': {
+            'available': bool(update.get('update_available')),
+            'latest': update.get('latest'),
+            'url': update.get('url'),
+        },
+    })
+
+
 @app.route('/api/downloads/progress')
 @require_auth
 def api_downloads_progress():

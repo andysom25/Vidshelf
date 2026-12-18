@@ -28,14 +28,14 @@ This project is not affiliated with, endorsed by, or sponsored by YouTube, Googl
 
 | | |
 |---|---|
-| **Dashboard** | **Channels** |
-| ![Dashboard](screenshots/dashboard.png) | ![Channels](screenshots/channels.png) |
+| **Overview** | **Channels** |
+| ![Overview](screenshots/dashboard.png) | ![Channels](screenshots/channels.png) |
 | **Downloads** | **Music Video Finder** |
 | ![Downloads](screenshots/downloads.png) | ![Music Videos](screenshots/music-videos.png) |
 | **Artists** — searchable and filterable | **Settings** |
 | ![Artists](screenshots/artists.png) | ![Settings](screenshots/settings.png) |
-| **Swap Artwork** | |
-| ![Swap Artwork](screenshots/swap-artwork.png) | |
+| **Swap Artwork** | **Light theme** |
+| ![Swap Artwork](screenshots/swap-artwork.png) | ![Overview in the light theme](screenshots/dashboard-light.png) |
 
 The Artists page mirrors what shows up in Plex: each tracked artist here becomes its own smart collection there, with the same artwork and video count. "Create Plex Collection" lets you back-fill a collection for an artist on demand:
 
@@ -88,14 +88,22 @@ The Artists page mirrors what shows up in Plex: each tracked artist here becomes
 - **Manual artwork swap** — search and preview alternate artist images and swap a collection's poster/art on demand
 - **Duplicate-collection cleanup** — detects and merges same-artist collections that can occur from race conditions, keeping one and removing the rest
 
-### Dashboard
+### Interface
+- **Overview first** — the landing page leads with a *Needs attention* strip (failed downloads, artists missing artwork, a channel-check error, a newer release) where each item links to the place that fixes it, and a one-line activity summary (what is downloading, when channels were last checked). Both stay out of the way when there is nothing to report
+- **Navigation grouped by task** — Library, Acquire and Plex tools in the sidebar, Settings pinned at the bottom. Every page has its own address (`#artists`, `#settings/maintenance`, ...), so reloads, the back button and bookmarks land where you were
+- **Settings in six groups** — Library, Plex, Automation, Maintenance, Account and System, one at a time instead of one long page. Everything that deletes files (storage retention, duplicate cleanup) sits under Maintenance, flagged *Deletes files* and using the same scan / review / delete steps
+- **Light and dark themes** — follows your system by default; the switch in the sidebar footer pins either one and remembers it in that browser
+- **Phone-friendly** — a bottom tab bar (Overview, Artists, Channels, Downloads, More) replaces the slide-out menu on small screens
+- **Consistent icons and colours** — one SVG icon set and one set of colour tokens (`static/css/theme.css`) instead of emoji and hard-coded colours, so both themes stay in step. A test fails the build if either creeps back
+
+### Overview
 - **Library at a glance** — artists, videos, total size and how much you've added in the last 30 days
 - **Added over time** — a 12-month chart of when videos arrived, drawn as inline SVG (no charting library, no build step)
 - **Plex health** — how many artists have a collection and artwork, with a jump to the ones that don't
 - **Top artists** and **Recently added** — where your space goes, and what landed most recently
 - **Adaptive** — channel-monitoring cards only appear if you actually have channels, so a music-video-only install isn't shown a screen of zeroes
 - Refreshes itself every 60s while open, without redrawing panels whose data hasn't changed
-- Single-page web dashboard with a dark theme, responsive down to mobile
+- Single-page web dashboard, responsive down to mobile
 - Real-time download and conversion progress (polling-based, no WebSockets needed)
 - Artists page — browse tracked artists and their downloaded videos, with search, filtering (missing artwork, empty folders) and sorting by name or video count
 - Settings page — raw config view, path editors, Plex connection management, password change, video-format-compatibility scan/convert tools
@@ -543,6 +551,7 @@ Three things worth knowing:
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/stats` / `/api/system/info` | GET | Dashboard statistics and system info |
+| `/api/overview/status` | GET | Cheap summary behind the Overview: active / queued / recently failed downloads, channel-monitor state, update availability. Reads in-memory state only |
 | `/api/system/health` | GET | Dependency check (ffmpeg, ffprobe, Pillow, fonts) |
 | `/api/system/version` | GET | Running version, and whether a newer release exists |
 | `/api/system/update-check` | POST | `{enabled}` — turn the release check on or off |
@@ -690,7 +699,7 @@ data/config.json, data/downloaded_videos.json, data/active_downloads.json
 | `artwork_swap.py` | Manual artist-artwork replacement |
 | `state.py` | Crash-safe, lock-protected JSON persistence |
 | `updates.py` | Cached GitHub release check |
-| `static/`, `templates/` | Dashboard CSS/JS and Jinja templates |
+| `static/`, `templates/` | Dashboard CSS/JS and Jinja templates. `static/css/theme.css` holds every colour token (dark and light), `templates/_icons.svg` the icon sprite, `static/js/shell.js` the theme switch, routing, settings groups and Overview strips |
 | `tests/` | Dependency-free test suites (Python + node) |
 
 - **File-based JSON storage** — no database required. Writes are atomic

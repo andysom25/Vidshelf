@@ -143,7 +143,7 @@ def _library_scan(force=False):
     "added over time" and "recently added" come from the filesystem. That is
     accurate for files Vidshelf wrote and wrong for anything moved or re-copied
     on the NAS by hand, which is why the UI labels it "added" rather than
-    "downloaded". Real download dates need the v2.0 data model.
+    "downloaded". Real download dates need the planned data-model rework.
 
     Cached for _LIBRARY_SCAN_TTL: the dashboard asks on every visit, and a
     stat() per file over SMB is cheap for hundreds of videos and decidedly not

@@ -334,7 +334,7 @@ def test_no_unescaped_server_data_in_the_dom():
     # Each of these is safe by construction, not by naming.
     REVIEWED_SAFE = {
         # Ternaries whose branches are both literals we wrote.
-        "d.status === 'error' ? '#dc3545' : '#e94560'",
+        "d.status === 'error' ? 'var(--danger)' : 'var(--accent)'",
         "a.has_artwork ? '' : ' <span class=\\\"artist-row-count\\\">(no artwork)</span>'",
         # Pre-built HTML fragments; their own inputs are escaped where they are
         # assembled, and escaping them again would render the markup as text.

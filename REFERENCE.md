@@ -6359,3 +6359,61 @@ listed, one marked keep. Delete -> the other is gone, artwork and unrelated vide
 **If it deletes something it shouldn't:** check the ids first. The filename tail regex is
 `library._VIDEO_ID_TAIL_RE`, shared with the on-disk check in dedupe.py; a change there changes
 what both consider "the same video".
+
+
+---
+
+## v2.0.0 -- UI/UX refresh (tokens, icons, settings groups, Overview, light theme)
+
+Requested after a review of the UI: Settings was 13 stacked panels, the dashboard led with four large
+number tiles and hid anything needing action, colours were hard-coded in four files, emoji served as
+icons, and there was one breakpoint. Behaviour and APIs are unchanged except one new read-only endpoint.
+
+**Structure (what lives where):**
+- `static/css/theme.css` -- the ONLY place a colour is defined. Dark is the `:root` default; light is under
+  `@media (prefers-color-scheme: light)` guarded `:root:not([data-theme="dark"])` and again under
+  `:root[data-theme="light"]`. `*-rgb` tokens are space-separated channels so call sites write
+  `rgb(var(--accent-rgb) / 0.2)`; `--ov` is the "overlay" colour (white on dark, ink on light) which is how
+  the ~40 translucent borders/hover fills flip. `dashboard.css`, `dashboard.html`, `dashboard.js` and
+  `login.html` contain no hex colours.
+- `templates/_icons.svg` -- stroke-icon sprite, included once in `dashboard.html`. Use
+  `<svg class="i"><use href="#i-name"/></svg>`. In JS strings the markup is written without quotes
+  (`<svg class=i><use href=#i-name /></svg>`) so it is safe inside '...', "..." and `...`.
+- `static/js/shell.js` -- loaded after `dashboard.js`. Theme switch (localStorage key `vidshelf-theme`;
+  an inline script in `<head>` applies it before first paint), hash routing, settings groups, tab bar
+  state, and the Overview attention strip / activity line. It listens to the sidebar clicks *after* the
+  handler in dashboard.js, so every existing page loader still runs.
+- Settings: each `.section` in `#page-settings` carries `data-settings-group`; `showSettingsGroup()` toggles
+  the `.group-hidden` class. All sections stay in the DOM, so the loaders that fill them still work while
+  hidden. Routes: `#settings/<library|plex|automation|maintenance|account|system>`.
+- Overview: `GET /api/overview/status` (app.py) returns download counts (active / queued / failed in the
+  last 24h), monitor state and update availability from in-memory state only. Artwork gaps are NOT in it:
+  `loadPlexHealth` calls `setAttention('artwork', ...)` from the library scan the page already loads.
+
+**Guards:** `tests/test_theme.py` (in CI) fails on a hard-coded hex or raw rgb()/rgba() colour (black
+shadows excepted), an emoji pictograph, a `var(--x)` with no definition, light/dark token sets that
+differ, or an `#i-name` icon missing from the sprite. If it fails after you add UI, use a token or add
+the icon -- do not add an exception.
+
+**Things that bit during the build (check these first if the UI looks wrong):**
+- `rgba(255,255,255,x)` was mechanically converted to `rgb(var(--ov) / x)`. Anything that concatenated a
+  hex alpha onto a colour (`${color}22`) broke when the colour became `var(--accent)`; those now use
+  `color-mix(in srgb, <colour> 13%, transparent)`.
+- Text on an accent background must use `--on-accent`, not `--text-strong` (which is near-black in light).
+- `.i` icons set `pointer-events: none` so a click on the svg lands on the button, not the `<use>`.
+- "Create Collection" has no page of its own (it opens a modal). dashboard.js blanks the content area for
+  it; shell.js puts the previous page back.
+- Settings is reachable from the sidebar footer nav, which also has the class `sidebar-nav`, so the
+  existing `.sidebar-nav a` handlers apply to it unchanged.
+
+**Deliberate omissions:** Plex-not-connected is not an attention item (Plex is optional). Duplicates are
+not scanned for the Overview (it walks the library). Inline `style=""` attributes were tokenised, not
+moved into classes -- that is a separate, larger refactor, and the colour guard is what prevents drift.
+
+**How to verify:** switch each of Light / System / Dark and visit every page; open
+`#settings/maintenance` directly; narrow the window below 768px (tab bar, settings tabs); seed a failed
+download and confirm the attention strip appears.
+
+`tests/test_ui_shell.js` drives routing, settings groups, the theme switch and the phone tab bar in a real browser. Optional and never run in CI, like `tests/test_browser.py`: it skips unless `VIDSHELF_URL`, `VIDSHELF_PASSWORD` and `playwright-core` are present.
+
+Version note: this shipped as v2.0.0 (a major bump for the new interface). Older sections of this file and some code comments say "the v2.0 data model"; that planned data-model rework is not part of this release and is now unversioned.
