@@ -142,6 +142,30 @@ def test_artwork_is_adopted_when_the_survivor_has_none():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_the_misspelled_folder_is_fully_removed_when_both_have_app_bookkeeping_files():
+    # The real case: the correctly spelled folder was empty except for title-cards.json,
+    # the misspelled one held the videos, and its own title-cards.json used to keep the
+    # folder alive after the merge.
+    tmp = _tmp()
+    try:
+        _write(tmp, 'The_Raconteurs', 'title-cards.json', 2)
+        _write(tmp, 'The_Racontuers', 'title-cards.json', 9)
+        _write(tmp, 'The_Racontuers', f'The Racontuers - Broken Boy-{A}.mp4')
+        _write(tmp, 'The_Racontuers', 'folder.jpg', 4)
+        gid = artist_merge.plan(tmp)['groups'][0]['id']
+        group = artist_merge.plan(tmp, choices={gid: 'The_Raconteurs'})['groups'][0]
+        assert group['keep'] == 'The_Raconteurs' and not group['conflicts']
+        out = artist_merge.apply_group(tmp, group)
+        assert out['removed_folders'] == ['The_Racontuers'] and not out['remaining_folders']
+        assert not os.path.exists(os.path.join(tmp, 'The_Racontuers'))
+        kept = os.path.join(tmp, 'The_Raconteurs')
+        assert os.path.getsize(os.path.join(kept, 'title-cards.json')) == 2, 'survivor bookkeeping replaced'
+        assert os.path.exists(os.path.join(kept, f'The Raconteurs - Broken Boy-{A}.mp4'))
+        assert os.path.exists(os.path.join(kept, 'folder.jpg')), 'artwork should be adopted'
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def test_a_video_the_survivor_already_has_is_never_overwritten_or_deleted():
     tmp = _tmp()
     try:

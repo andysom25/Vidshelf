@@ -455,7 +455,11 @@ finds these and combines them.
   matches the kept spelling (that is what the Plex collection filter matches on).
   Nothing is ever overwritten: a video that is already in the kept folder (same file
   name, or the same YouTube id) stays where it is and is reported, and **Duplicate Videos**
-  is the tool that removes those. A folder is deleted only if it ends up empty.
+  is the tool that removes those. Files Vidshelf writes itself and can regenerate
+  (artwork, `title-cards.json`) are dropped when the kept folder already has its own. A
+  folder is deleted only if it ends up empty, so the misspelled one disappears.
+- **Check the "keep" choice.** The default keeps the folder with the most videos, which
+  is not always the correct spelling. Click the radio next to the spelling you want.
 - **Plex**: the merged-away spellings' smart collections are removed (a collection is
   only a saved filter, so no video is lost), the kept artist's collection and poster are
   refreshed, and the library is rescanned. A manual (hand-picked) collection is never
