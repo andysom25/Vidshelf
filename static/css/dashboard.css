@@ -959,7 +959,7 @@ button.btn-logout { cursor: pointer; font-family: inherit; }
 .dash-health-warn { color: var(--warn-text); }
 
 /* ======================================================================
-   v1.15.0 shell: sidebar footer nav, settings sub-navigation, attention
+   v2.0.0 shell: sidebar footer nav, settings sub-navigation, attention
    strip, activity line, compact stat tiles, theme switch, mobile tab bar.
    ====================================================================== */
 

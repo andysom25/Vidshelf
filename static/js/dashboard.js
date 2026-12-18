@@ -302,8 +302,8 @@
         // no timestamps at all — so "added" comes from file modification time.
         // That is accurate for files Vidshelf wrote and wrong for anything
         // moved by hand on the NAS, which is why every label here says "added"
-        // rather than "downloaded". Real download dates need the v2.0 data
-        // model.
+        // rather than "downloaded". Real download dates need the planned data-model
+        // rework.
         async function loadLibraryPanels(refresh) {
             const chart = document.getElementById('added-chart');
             if (!chart) return;   // dashboard markup not present

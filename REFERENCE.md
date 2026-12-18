@@ -6363,7 +6363,7 @@ what both consider "the same video".
 
 ---
 
-## v1.15.0 -- UI/UX refresh (tokens, icons, settings groups, Overview, light theme)
+## v2.0.0 -- UI/UX refresh (tokens, icons, settings groups, Overview, light theme)
 
 Requested after a review of the UI: Settings was 13 stacked panels, the dashboard led with four large
 number tiles and hid anything needing action, colours were hard-coded in four files, emoji served as
@@ -6415,3 +6415,5 @@ moved into classes -- that is a separate, larger refactor, and the colour guard 
 download and confirm the attention strip appears.
 
 `tests/test_ui_shell.js` drives routing, settings groups, the theme switch and the phone tab bar in a real browser. Optional and never run in CI, like `tests/test_browser.py`: it skips unless `VIDSHELF_URL`, `VIDSHELF_PASSWORD` and `playwright-core` are present.
+
+Version note: this shipped as v2.0.0 (a major bump for the new interface). Older sections of this file and some code comments say "the v2.0 data model"; that planned data-model rework is not part of this release and is now unversioned.

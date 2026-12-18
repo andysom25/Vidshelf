@@ -1,4 +1,4 @@
-/* Vidshelf design tokens (v1.15.0).
+/* Vidshelf design tokens (v2.0.0).
 
    Every colour in dashboard.css, dashboard.html, dashboard.js and login.html comes
    from here. tests/test_theme.py fails the build if a new hard-coded colour appears

@@ -1,4 +1,4 @@
-/* App shell (v1.15.0): theme switch, hash routing, settings groups, the mobile tab bar,
+/* App shell (v2.0.0): theme switch, hash routing, settings groups, the mobile tab bar,
    and the Overview's "needs attention" strip and activity line.
 
    Loaded after dashboard.js, which owns the page-switching click handler on the sidebar

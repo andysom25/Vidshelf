@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-<!-- Vidshelf icon sprite (v1.15.0). 24x24 stroke icons, drawn to a common grid (2px stroke,
+<!-- Vidshelf icon sprite (v2.0.0). 24x24 stroke icons, drawn to a common grid (2px stroke,
      round caps) and coloured by currentColor so they follow the theme. Use:
      <svg class="i"><use href="#i-name"/></svg>. Adding one: add a <symbol> here and, if
      it replaces an emoji, a row in the tests/test_theme.py emoji check. -->

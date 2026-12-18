@@ -1,4 +1,4 @@
-/* UI shell behaviour in a real browser (v1.15.0): routing, settings groups, theme switch,
+/* UI shell behaviour in a real browser (v2.0.0): routing, settings groups, theme switch,
    tab bar. Optional, like tests/test_browser.py: skips cleanly (exit 0) unless a running
    instance and Playwright are available, and is never run in CI.
 

@@ -5,7 +5,7 @@ Extracted from app.py in v1.11.0.
 downloaded_videos.json is the answer to "do we already have this?", and it holds
 video ids and nothing else -- no titles, no timestamps, no paths. Retention sorts
 by filesystem mtime *because* a download date was never recorded here. That
-limitation is the motivation for the v2.0.0 data model; until then, this module is
+limitation is the motivation for the planned data-model rework; until then, this module is
 the whole of it.
 
 The read-modify-write in mark_video_downloaded() must stay under one lock. It runs
