@@ -138,15 +138,26 @@
             const toast = document.createElement('div');
             toast.className = 'toast ' + type;
 
+            // Callers sometimes still lead with a status glyph; the toast draws its own
+            // icon from its type, so drop any leading pictograph instead of showing two.
+            const clean = String(message).replace(/^[\p{Extended_Pictographic}\uFE0F\u2713\u2715\s]+/u, '');
+            const iconName = {success: 'check-circle', error: 'x-circle', info: 'info'}[type] || 'info';
+            const glyph = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            glyph.setAttribute('class', 'i toast-icon');
+            const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+            use.setAttribute('href', '#i-' + iconName);
+            glyph.appendChild(use);
+            toast.appendChild(glyph);
+
             const text = document.createElement('span');
-            text.textContent = message;
+            text.textContent = clean;
             toast.appendChild(text);
 
             const closeBtn = document.createElement('button');
             closeBtn.type = 'button';
             closeBtn.className = 'toast-close';
             closeBtn.setAttribute('aria-label', 'Dismiss notification');
-            closeBtn.textContent = '✕';
+            closeBtn.innerHTML = '<svg class=i><use href=#i-x /></svg>';
             toast.appendChild(closeBtn);
 
             container.appendChild(toast);
@@ -565,7 +576,7 @@
         function healthRow(label, done, total) {
             const ok = total > 0 && done >= total;
             const cls = ok ? 'dash-health-ok' : 'dash-health-warn';
-            const mark = ok ? '✅' : '⚠';
+            const mark = ok ? '<svg class=i><use href=#i-check-circle /></svg>' : '<svg class=i><use href=#i-alert /></svg>';
             return '<div class="dash-health">'
                  + `<span>${escapeHtml(label)}</span>`
                  + `<span class="${cls}">${mark} ${done} / ${total}</span>`
@@ -609,7 +620,7 @@
         function setGettingStartedStep(elId, done) {
             const el = document.getElementById(elId);
             const icon = el.querySelector('.gs-step-icon');
-            icon.textContent = done ? '✅' : '⬜';
+            icon.innerHTML = done ? '<svg class=i><use href=#i-check-circle /></svg>' : '<svg class=i><use href=#i-circle /></svg>';
             el.style.opacity = done ? '0.55' : '1';
             el.style.textDecoration = done ? 'line-through' : 'none';
         }
@@ -660,7 +671,7 @@
                     return;
                 }
                 if (!data.channels || data.channels.length === 0) {
-                    container.innerHTML = '<div class="empty-state"><div class="empty-icon">📺</div><p>No channels configured. Add channels in config.json.</p></div>';
+                    container.innerHTML = '<div class="empty-state"><div class="empty-icon"><svg class=i><use href=#i-tv /></svg></div><p>No channels configured. Add channels in config.json.</p></div>';
                     document.getElementById('stat-channels').textContent = '0';
                     return;
                 }
@@ -676,8 +687,8 @@
                     html += `
                         <div class="video-card" style="padding:16px;">
                             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;">
-                                <div style="font-weight:600;color:var(--text-strong);">📺 ${displayName}</div>
-                                <button class="btn btn-sm" style="background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.3);" onclick="confirmRemoveChannel('${encodeURIComponent(ch.url)}')" title="Remove channel">✕</button>
+                                <div style="font-weight:600;color:var(--text-strong);"><svg class=i><use href=#i-tv /></svg> ${displayName}</div>
+                                <button class="btn btn-sm" style="background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.3);" onclick="confirmRemoveChannel('${encodeURIComponent(ch.url)}')" title="Remove channel"><svg class=i><use href=#i-x /></svg></button>
                             </div>
                             <div style="font-size:0.85em;color:var(--text-muted);word-break:break-all;margin-bottom:4px;">${escapeHtml(ch.url)}</div>
                             <div style="font-size:0.8em;color:var(--text-faint);">Download: ${escapeHtml(ch.download_path)}</div>
@@ -685,9 +696,9 @@
                             <div style="margin-top:8px;display:flex;align-items:center;gap:10px;">
                                 <span style="font-size:0.78em;color:var(--text-muted);">Mode:</span>
                                 <select onchange="changeChannelMode('${encodeURIComponent(ch.url)}', this.value)" style="padding:4px 8px;background:var(--bg);border:1px solid rgb(var(--ov) / 0.1);border-radius:4px;color:var(--text);font-size:0.8em;">
-                                    <option value="manual" ${mode === 'manual' ? 'selected' : ''}>🖐 Manual</option>
-                                    <option value="new" ${mode === 'new' ? 'selected' : ''}>🆕 New Only</option>
-                                    <option value="all" ${mode === 'all' ? 'selected' : ''}>📥 All Videos</option>
+                                    <option value="manual" ${mode === 'manual' ? 'selected' : ''}><svg class=i><use href=#i-hand /></svg> Manual</option>
+                                    <option value="new" ${mode === 'new' ? 'selected' : ''}><svg class=i><use href=#i-sparkles /></svg> New Only</option>
+                                    <option value="all" ${mode === 'all' ? 'selected' : ''}><svg class=i><use href=#i-inbox /></svg> All Videos</option>
                                 </select>
                                 <span style="font-size:0.72em;padding:2px 8px;border-radius:4px;background:color-mix(in srgb, ${modeColor} 13%, transparent);color:${modeColor};border:1px solid color-mix(in srgb, ${modeColor} 27%, transparent);">${modeLabel}</span>
                                 <span style="font-size:0.78em;color:var(--text-muted);margin-left:6px;">Max:</span>
@@ -700,8 +711,8 @@
                                 </select>
                             </div>
                             <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-                                <button class="btn btn-primary btn-sm" onclick="loadChannelVideos('${encodeURIComponent(ch.url)}')">📋 List Videos</button>
-                                <button class="btn btn-sm" style="background:rgb(var(--ok-rgb) / 0.12);color:var(--ok-text);border:1px solid rgb(var(--ok-rgb) / 0.25);" onclick="downloadAllChannelVideos('${encodeURIComponent(ch.url)}')">⬇ Download All</button>
+                                <button class="btn btn-primary btn-sm" onclick="loadChannelVideos('${encodeURIComponent(ch.url)}')"><svg class=i><use href=#i-clipboard /></svg> List Videos</button>
+                                <button class="btn btn-sm" style="background:rgb(var(--ok-rgb) / 0.12);color:var(--ok-text);border:1px solid rgb(var(--ok-rgb) / 0.25);" onclick="downloadAllChannelVideos('${encodeURIComponent(ch.url)}')"><svg class=i><use href=#i-download /></svg> Download All</button>
                             </div>
                         </div>`;
                 });
@@ -711,7 +722,7 @@
                 // names come from a per-channel YouTube lookup, so a slow or
                 // rate-limited response is the common cause here.
                 container.innerHTML =
-                    '<div class="empty-state"><div class="empty-icon">⚠️</div>'
+                    '<div class="empty-state"><div class="empty-icon"><svg class=i><use href=#i-alert /></svg></div>'
                     + '<p>Couldn\'t load channels — ' + escapeHtml(describeFetchError(e)) + '.</p>'
                     + '<button class="btn btn-secondary" onclick="loadChannels()">Retry</button></div>';
             }
@@ -728,10 +739,10 @@
                     body: JSON.stringify({ url: url, max_height: parseInt(value, 10) || 0 })
                 });
                 const data = await resp.json();
-                if (data.error) { showToast('❌ ' + data.error, 'error'); return; }
-                showToast('✅ ' + data.message, 'success');
+                if (data.error) { showToast('' + data.error, 'error'); return; }
+                showToast('' + data.message, 'success');
             } catch (e) {
-                showToast('❌ Could not save quality setting', 'error');
+                showToast('Could not save quality setting', 'error');
             }
         }
 
@@ -768,7 +779,7 @@
                     return;
                 }
                 if (!data.videos || data.videos.length === 0) {
-                    grid.innerHTML = '<div class="empty-state"><div class="empty-icon">🎬</div><p>No videos found on this channel.</p></div>';
+                    grid.innerHTML = '<div class="empty-state"><div class="empty-icon"><svg class=i><use href=#i-film /></svg></div><p>No videos found on this channel.</p></div>';
                     return;
                 }
                 document.getElementById('stat-videos').textContent = data.videos.length;
@@ -780,15 +791,15 @@
                     const views = v.view_count ? Number(v.view_count).toLocaleString() + ' views' : '--';
                     html += `
                         <div class="video-card">
-                            ${thumb ? `<img class="video-thumb" src="${thumb}" alt="${escapeHtml(title)}" onerror="this.style.display='none'">` : '<div class="video-thumb" style="display:flex;align-items:center;justify-content:center;font-size:2em;">🎬</div>'}
+                            ${thumb ? `<img class="video-thumb" src="${thumb}" alt="${escapeHtml(title)}" onerror="this.style.display='none'">` : '<div class="video-thumb" style="display:flex;align-items:center;justify-content:center;font-size:2em;"><svg class=i><use href=#i-film /></svg></div>'}
                             <div class="video-info">
                                 <div class="video-title">${escapeHtml(title)}</div>
                                 <div class="video-meta">
-                                    <span>⏱ ${duration}</span>
-                                    <span>👁 ${views}</span>
+                                    <span><svg class=i><use href=#i-clock /></svg> ${duration}</span>
+                                    <span><svg class=i><use href=#i-eye /></svg> ${views}</span>
                                 </div>
                                 <div class="video-actions">
-                                    <button class="btn btn-primary btn-sm" data-video-id="${escapeHtml(v.id)}" data-channel-url="${escapeHtml(channelUrl)}" onclick="downloadVideo(this)">⬇ Download</button>
+                                    <button class="btn btn-primary btn-sm" data-video-id="${escapeHtml(v.id)}" data-channel-url="${escapeHtml(channelUrl)}" onclick="downloadVideo(this)"><svg class=i><use href=#i-download /></svg> Download</button>
                                 </div>
                             </div>
                         </div>`;
@@ -817,22 +828,22 @@
             const data = await post(payload);
             if (data.duplicate) {
                 if (!data.can_force) {
-                    showToast('ℹ️ ' + data.error, 'info');
+                    showToast('' + data.error, 'info');
                     return;
                 }
                 showConfirmModal(data.error + '\n\nDownload it again anyway?', async function() {
                     try {
                         const again = await post(Object.assign({}, payload, { force: true }));
                         if (again.success) { onAccepted(again); }
-                        else { showToast('❌ Error: ' + again.error, 'error'); }
+                        else { showToast('Error: ' + again.error, 'error'); }
                     } catch (e) {
-                        showToast('❌ Download failed: ' + e.message, 'error');
+                        showToast('Download failed: ' + e.message, 'error');
                     }
                 });
                 return;
             }
             if (data.success) { onAccepted(data); }
-            else { showToast('❌ Error: ' + data.error, 'error'); }
+            else { showToast('Error: ' + data.error, 'error'); }
         }
 
         async function downloadVideo(btn) {
@@ -842,12 +853,12 @@
             try {
                 await postDownload('/api/download', { video_id: videoId, channel_url: channelUrl },
                     function(data) {
-                        showToast('✅ ' + data.message, 'success');
+                        showToast('' + data.message, 'success');
                         loadDashboardStats();
                         loadDownloads();
                     });
             } catch (e) {
-                showToast('❌ Download failed: ' + e.message, 'error');
+                showToast('Download failed: ' + e.message, 'error');
             } finally {
                 btn.disabled = false;
             }
@@ -862,7 +873,7 @@
                 const resp = await fetch('/api/downloads/progress');
                 const data = await resp.json();
                 if (!data.downloads || data.downloads.length === 0) {
-                    container.innerHTML = '<div class="empty-state"><div class="empty-icon">📥</div><p>No downloads yet. Go to Channels to start downloading videos.</p></div>';
+                    container.innerHTML = '<div class="empty-state"><div class="empty-icon"><svg class=i><use href=#i-inbox /></svg></div><p>No downloads yet. Go to Channels to start downloading videos.</p></div>';
                     return;
                 }
                 let html = '<div style="display:flex;flex-direction:column;gap:12px;">';
@@ -871,20 +882,20 @@
                     const statusBadge = getStatusBadge(d.status);
                     const speed = d.speed ? formatSpeed(d.speed) : '';
                     const eta = d.eta ? formatETA(d.eta) : '';
-                    const errorMsg = d.error ? `<div style="color:var(--danger-text);font-size:0.8em;margin-top:4px;">❌ ${escapeHtml(d.error)}</div>` : '';
+                    const errorMsg = d.error ? `<div style="color:var(--danger-text);font-size:0.8em;margin-top:4px;"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(d.error)}</div>` : '';
                     const isActive = d.status === 'downloading' || d.status === 'queued' || d.status === 'converting';
                     
                     // Final path status badge
                     let finalStatusHtml = '';
                     if (d.status === 'completed') {
                         if (d.moved_to_final === true && d.final_file_exists === true) {
-                            finalStatusHtml = `<div style="font-size:0.75em;color:var(--ok-text);margin-top:4px;">✅ Moved to final destination</div>`;
+                            finalStatusHtml = `<div style="font-size:0.75em;color:var(--ok-text);margin-top:4px;"><svg class=i><use href=#i-check-circle /></svg> Moved to final destination</div>`;
                         } else if (d.moved_to_final === true && d.final_file_exists === false) {
-                            finalStatusHtml = `<div style="font-size:0.75em;color:var(--danger-text);margin-top:4px;">❌ Moved but file NOT found at destination!</div>`;
+                            finalStatusHtml = `<div style="font-size:0.75em;color:var(--danger-text);margin-top:4px;"><svg class=i><use href=#i-x-circle /></svg> Moved but file NOT found at destination!</div>`;
                         } else if (d.moved_to_final === false) {
-                            finalStatusHtml = `<div style="font-size:0.75em;color:var(--warn-text);margin-top:4px;">⚠️ Not moved to final destination</div>`;
+                            finalStatusHtml = `<div style="font-size:0.75em;color:var(--warn-text);margin-top:4px;"><svg class=i><use href=#i-alert /></svg> Not moved to final destination</div>`;
                         } else {
-                            finalStatusHtml = `<div style="font-size:0.75em;color:var(--text-muted);margin-top:4px;">⏳ Move status unknown</div>`;
+                            finalStatusHtml = `<div style="font-size:0.75em;color:var(--text-muted);margin-top:4px;"><svg class=i><use href=#i-clock /></svg> Move status unknown</div>`;
                         }
                     }
                     
@@ -892,7 +903,7 @@
                     let finalPathHtml = '';
                     if (d.final_path && d.filename) {
                         const finalPath = d.final_path + '\\' + d.filename;
-                        finalPathHtml = `<div style="font-size:0.72em;color:var(--text-faint);margin-top:2px;word-break:break-all;">📁 ${finalPath}</div>`;
+                        finalPathHtml = `<div style="font-size:0.72em;color:var(--text-faint);margin-top:2px;word-break:break-all;"><svg class=i><use href=#i-folder /></svg> ${finalPath}</div>`;
                     }
                     
                     html += `
@@ -913,7 +924,7 @@
                             </div>
                             ` : ''}
                             ${d.status === 'error' ? errorMsg : ''}
-                            ${d.filename ? `<div style="font-size:0.75em;color:var(--text-faint);margin-top:4px;">📄 ${escapeHtml(d.filename)}</div>` : ''}
+                            ${d.filename ? `<div style="font-size:0.75em;color:var(--text-faint);margin-top:4px;"><svg class=i><use href=#i-file /></svg> ${escapeHtml(d.filename)}</div>` : ''}
                             ${finalStatusHtml}
                             ${finalPathHtml}
                             <div style="font-size:0.72em;color:var(--text-faint);margin-top:4px;">${escapeHtml(d.video_id)} • ${formatTime(d.started_at)}</div>
@@ -937,10 +948,10 @@
                     : 'background:rgb(var(--ov) / 0.06);color:var(--text-muted);border:1px solid rgb(var(--ov) / 0.12);'}"`
                 + ` onclick="${fn}('${encodeURIComponent(d.download_id)}')">${label}</button>`;
             if (['queued', 'downloading', 'converting'].includes(d.status)) {
-                return btn('⃠ Cancel', 'cancelDownload', true);
+                return btn('<svg class=i><use href=#i-x /></svg> Cancel', 'cancelDownload', true);
             }
             if (['error', 'cancelled'].includes(d.status)) {
-                return btn('↻ Retry', 'retryDownload', false);
+                return btn('<svg class=i><use href=#i-refresh /></svg> Retry', 'retryDownload', false);
             }
             return '';
         }
@@ -953,11 +964,11 @@
                 const resp = await fetchWithTimeout(`/api/downloads/${encodeURIComponent(id)}/cancel`,
                                                     { method: 'POST' }, 15000);
                 const data = await resp.json();
-                showToast(data.success ? '⃠ ' + data.detail : '❌ ' + (data.detail || data.error),
+                showToast(data.success ? data.detail : (data.detail || data.error),
                           data.success ? 'success' : 'error');
                 loadDownloads();
             } catch (e) {
-                showToast('❌ ' + describeFetchError(e), 'error');
+                showToast('' + describeFetchError(e), 'error');
             }
         }
 
@@ -969,23 +980,23 @@
                 const resp = await fetchWithTimeout(`/api/downloads/${encodeURIComponent(id)}/retry`,
                                                     { method: 'POST' }, 15000);
                 const data = await resp.json();
-                showToast(data.success ? '↻ ' + data.message
-                              : (data.duplicate ? 'ℹ️ ' : '❌ ') + (data.error || 'Retry failed'),
+                showToast(data.success ? data.message
+                              : (data.error || 'Retry failed'),
                           data.success ? 'success' : (data.duplicate ? 'info' : 'error'));
                 loadDownloads();
             } catch (e) {
-                showToast('❌ ' + describeFetchError(e), 'error');
+                showToast('' + describeFetchError(e), 'error');
             }
         }
 
         function getStatusBadge(status) {
             const badges = {
-                'queued': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--info-rgb) / 0.15);color:var(--info-text);border:1px solid rgb(var(--info-rgb) / 0.25);white-space:nowrap;">⏳ Queued</span>',
-                'downloading': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--accent-rgb) / 0.15);color:var(--accent);border:1px solid rgb(var(--accent-rgb) / 0.25);white-space:nowrap;">⬇ Downloading</span>',
-                'converting': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--warn-rgb) / 0.15);color:var(--warn-text);border:1px solid rgb(var(--warn-rgb) / 0.25);white-space:nowrap;">⚙️ Converting</span>',
-                'completed': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--ok-rgb) / 0.15);color:var(--ok-text);border:1px solid rgb(var(--ok-rgb) / 0.25);white-space:nowrap;">✅ Completed</span>',
-                'error': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.25);white-space:nowrap;">❌ Error</span>',
-                'cancelled': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--ov) / 0.06);color:var(--text-muted);border:1px solid rgb(var(--ov) / 0.12);white-space:nowrap;">⃠ Cancelled</span>'
+                'queued': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--info-rgb) / 0.15);color:var(--info-text);border:1px solid rgb(var(--info-rgb) / 0.25);white-space:nowrap;"><svg class=i><use href=#i-clock /></svg> Queued</span>',
+                'downloading': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--accent-rgb) / 0.15);color:var(--accent);border:1px solid rgb(var(--accent-rgb) / 0.25);white-space:nowrap;"><svg class=i><use href=#i-download /></svg> Downloading</span>',
+                'converting': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--warn-rgb) / 0.15);color:var(--warn-text);border:1px solid rgb(var(--warn-rgb) / 0.25);white-space:nowrap;"><svg class=i><use href=#i-sliders /></svg> Converting</span>',
+                'completed': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--ok-rgb) / 0.15);color:var(--ok-text);border:1px solid rgb(var(--ok-rgb) / 0.25);white-space:nowrap;"><svg class=i><use href=#i-check-circle /></svg> Completed</span>',
+                'error': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.25);white-space:nowrap;"><svg class=i><use href=#i-x-circle /></svg> Error</span>',
+                'cancelled': '<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--ov) / 0.06);color:var(--text-muted);border:1px solid rgb(var(--ov) / 0.12);white-space:nowrap;"><svg class=i><use href=#i-x /></svg> Cancelled</span>'
             };
             return badges[status] || `<span style="font-size:0.72em;padding:3px 10px;border-radius:4px;background:rgb(var(--ov) / 0.06);color:var(--text-muted);white-space:nowrap;">${status}</span>`;
         }
@@ -1046,7 +1057,7 @@
 
             const downloaded = !!v.already_downloaded;
             const downloadedBadge = downloaded
-                ? `<span style="font-size:0.7em;padding:2px 8px;border-radius:4px;background:rgb(var(--ok-rgb) / 0.13);color:var(--ok-text);border:1px solid rgb(var(--ok-rgb) / 0.27);font-weight:600;">✓ Downloaded</span>`
+                ? `<span style="font-size:0.7em;padding:2px 8px;border-radius:4px;background:rgb(var(--ok-rgb) / 0.13);color:var(--ok-text);border:1px solid rgb(var(--ok-rgb) / 0.27);font-weight:600;"><svg class=i><use href=#i-check /></svg> Downloaded</span>`
                 : '';
 
             // data-title/data-channel back the in-results text filter
@@ -1055,7 +1066,7 @@
             // the search results needs to be retained just for filtering.
             return `
                 <div class="video-card"${downloaded ? ' style="opacity:0.6;"' : ''} data-video-id="${escapeHtml(v.id)}" data-title="${escapeHtml(title)}" data-channel="${escapeHtml(channel)}" data-downloaded="${downloaded}">
-                    ${thumb ? `<img class="video-thumb" src="${thumb}" alt="${escapeHtml(title)}" onerror="this.style.display='none'">` : '<div class="video-thumb" style="display:flex;align-items:center;justify-content:center;font-size:2em;">🎬</div>'}
+                    ${thumb ? `<img class="video-thumb" src="${thumb}" alt="${escapeHtml(title)}" onerror="this.style.display='none'">` : '<div class="video-thumb" style="display:flex;align-items:center;justify-content:center;font-size:2em;"><svg class=i><use href=#i-film /></svg></div>'}
                     <div class="video-info">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;">
                             <div class="video-title" style="flex:1;">${escapeHtml(title)}</div>
@@ -1065,16 +1076,16 @@
                             </div>
                         </div>
                         <div class="video-meta">
-                            <span>📺 ${escapeHtml(channel)}</span>
+                            <span><svg class=i><use href=#i-tv /></svg> ${escapeHtml(channel)}</span>
                         </div>
                         <div class="video-meta">
-                            <span>⏱ ${duration}</span>
-                            <span>👁 ${views}</span>
+                            <span><svg class=i><use href=#i-clock /></svg> ${duration}</span>
+                            <span><svg class=i><use href=#i-eye /></svg> ${views}</span>
                             ${qualityBadge ? '<span>' + qualityBadge + '</span>' : ''}
                             ${downloadedBadge ? '<span>' + downloadedBadge + '</span>' : ''}
                         </div>
                         <div class="video-actions">
-                            <button class="btn btn-primary btn-sm" data-video-id="${escapeHtml(v.id)}" data-title="${escapeHtml(title)}" onclick="downloadMusicVideo(this)">⬇ Download</button>
+                            <button class="btn btn-primary btn-sm" data-video-id="${escapeHtml(v.id)}" data-title="${escapeHtml(title)}" onclick="downloadMusicVideo(this)"><svg class=i><use href=#i-download /></svg> Download</button>
                         </div>
                     </div>
                 </div>`;
@@ -1188,7 +1199,7 @@
             // has since been edited without clicking Search.
             if (!append) {
                 if (!musicVideoSearchArtist) {
-                    showToast('❌ Please enter an artist name', 'error');
+                    showToast('Please enter an artist name', 'error');
                     return;
                 }
                 musicVideoSearchPage = 1;
@@ -1201,7 +1212,7 @@
             }
 
             btn.disabled = true;
-            btn.textContent = '⏳ Searching...';
+            btn.innerHTML = '<svg class=i><use href=#i-clock /></svg> Searching...';
 
             // Give up deliberately rather than waiting forever. The server now
             // bounds its own work (see PROBE_WALL_CLOCK_TIMEOUT in app.py), so
@@ -1246,7 +1257,7 @@
                 if (!data.videos || data.videos.length === 0) {
                     if (!append) {
                         setMusicVideoControlsVisible(false);
-                        status.innerHTML = '<div class="empty-state"><div class="empty-icon">🎵</div><p>No music videos found for "' + escapeHtml(musicVideoSearchArtist) + '". Try a different search term.</p></div>';
+                        status.innerHTML = '<div class="empty-state"><div class="empty-icon"><svg class=i><use href=#i-music /></svg></div><p>No music videos found for "' + escapeHtml(musicVideoSearchArtist) + '". Try a different search term.</p></div>';
                     }
                     return;
                 }
@@ -1289,7 +1300,7 @@
             } finally {
                 clearTimeout(abortTimer);
                 btn.disabled = false;
-                btn.textContent = '🔍 Search';
+                btn.innerHTML = '<svg class=i><use href=#i-search /></svg> Search';
             }
         }
 
@@ -1312,7 +1323,7 @@
             const videoId = btn.dataset.videoId;
             const title = btn.dataset.title;
             if (!musicVideoSearchArtist) {
-                showToast('❌ Please search for an artist first', 'error');
+                showToast('Please search for an artist first', 'error');
                 return;
             }
             btn.disabled = true;
@@ -1323,11 +1334,11 @@
                         artist: musicVideoSearchArtist
                     },
                     function(data) {
-                        showToast('✅ ' + data.message, 'success');
+                        showToast('' + data.message, 'success');
                         loadDashboardStats();
                     });
             } catch (e) {
-                showToast('❌ Download failed: ' + e.message, 'error');
+                showToast('Download failed: ' + e.message, 'error');
             } finally {
                 btn.disabled = false;
             }
@@ -1370,7 +1381,7 @@
                 '<div style="margin-top:10px;padding:10px 12px;border-radius:6px;'
                 + 'background:rgb(var(--warn-rgb) / 0.10);border:1px solid rgb(var(--warn-rgb) / 0.35);'
                 + 'color:var(--warn-text);font-size:0.85em;">'
-                + '⚠ Two settings used to point at your music-video folder, and they '
+                + '<svg class=i><use href=#i-alert /></svg> Two settings used to point at your music-video folder, and they '
                 + 'disagreed. The one below is what Vidshelf has actually been using.'
                 + '<div style="margin-top:6px;color:var(--text-soft);">Old, unused setting: <code>'
                 + escapeHtml(conflict.was) + '</code><br>In use now: <code>'
@@ -1383,7 +1394,7 @@
             const input = document.getElementById('settings-music-video-path');
             const path = input.value.trim();
             if (!path) {
-                showToast('❌ Music video Plex path cannot be empty', 'error');
+                showToast('Music video Plex path cannot be empty', 'error');
                 return;
             }
             try {
@@ -1394,13 +1405,13 @@
                 });
                 const data = await resp.json();
                 if (data.success) {
-                    showToast('✅ ' + data.message, 'success');
+                    showToast('' + data.message, 'success');
                     document.getElementById('music-video-path-display').textContent = path;
                 } else {
-                    showToast('❌ ' + data.error, 'error');
+                    showToast('' + data.error, 'error');
                 }
             } catch (e) {
-                showToast('❌ Failed to save: ' + e.message, 'error');
+                showToast('Failed to save: ' + e.message, 'error');
             }
         }
 
@@ -1473,15 +1484,15 @@
             const confirmPw = document.getElementById('settings-confirm-pw').value;
 
             if (!currentPw) {
-                showToast('❌ Please enter your current password', 'error');
+                showToast('Please enter your current password', 'error');
                 return;
             }
             if (!newPw || newPw.length < 6) {
-                showToast('❌ New password must be at least 6 characters', 'error');
+                showToast('New password must be at least 6 characters', 'error');
                 return;
             }
             if (newPw !== confirmPw) {
-                showToast('❌ New passwords do not match', 'error');
+                showToast('New passwords do not match', 'error');
                 return;
             }
 
@@ -1493,15 +1504,15 @@
                 });
                 const data = await resp.json();
                 if (data.success) {
-                    showToast('✅ Password updated successfully', 'success');
+                    showToast('Password updated successfully', 'success');
                     document.getElementById('settings-current-pw').value = '';
                     document.getElementById('settings-new-pw').value = '';
                     document.getElementById('settings-confirm-pw').value = '';
                 } else {
-                    showToast('❌ ' + data.error, 'error');
+                    showToast('' + data.error, 'error');
                 }
             } catch (e) {
-                showToast('❌ Failed to update password: ' + e.message, 'error');
+                showToast('Failed to update password: ' + e.message, 'error');
             }
         }
 
@@ -1513,14 +1524,14 @@
                         const resp = await fetch('/api/downloads/clear', { method: 'POST' });
                         const data = await resp.json();
                         if (data.success) {
-                            showToast('✅ Download history and progress cleared', 'success');
+                            showToast('Download history and progress cleared', 'success');
                             loadDashboardStats();
                             loadDownloads();
                         } else {
-                            showToast('❌ ' + data.error, 'error');
+                            showToast('' + data.error, 'error');
                         }
                     } catch (e) {
-                        showToast('❌ Failed to clear history: ' + e.message, 'error');
+                        showToast('Failed to clear history: ' + e.message, 'error');
                     }
                 }
             );
@@ -1545,7 +1556,7 @@
             const input = document.getElementById('settings-plex-path');
             const path = input.value.trim();
             if (!path) {
-                showToast('❌ Plex base path cannot be empty', 'error');
+                showToast('Plex base path cannot be empty', 'error');
                 return;
             }
             try {
@@ -1556,14 +1567,14 @@
                 });
                 const data = await resp.json();
                 if (data.success) {
-                    showToast('✅ ' + data.message, 'success');
+                    showToast('' + data.message, 'success');
                     document.getElementById('plex-base-path-display').textContent = path;
                     loadSystemInfo();
                 } else {
-                    showToast('❌ ' + data.error, 'error');
+                    showToast('' + data.error, 'error');
                 }
             } catch (e) {
-                showToast('❌ Failed to save: ' + e.message, 'error');
+                showToast('Failed to save: ' + e.message, 'error');
             }
         }
 
@@ -1600,13 +1611,13 @@
             const plexPath = document.getElementById('channel-plex-path').value.trim() || './downloads';
 
             if (!url) {
-                showToast('❌ Please enter a channel URL', 'error');
+                showToast('Please enter a channel URL', 'error');
                 document.getElementById('channel-url').focus();
                 return;
             }
 
             if (!url.match(/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//) && !url.startsWith('@')) {
-                showToast('❌ Please enter a valid YouTube URL or @handle', 'error');
+                showToast('Please enter a valid YouTube URL or @handle', 'error');
                 return;
             }
 
@@ -1618,7 +1629,7 @@
             const downloadMode = document.getElementById('channel-download-mode').value;
             const btn = document.getElementById('add-channel-submit-btn');
             btn.disabled = true;
-            showToast('⏳ Adding channel...', 'success');
+            showToast('Adding channel...', 'success');
             try {
                 const resp = await fetch('/api/channels/add', {
                     method: 'POST',
@@ -1632,15 +1643,15 @@
                 });
                 const data = await resp.json();
                 if (data.success) {
-                    showToast('✅ ' + data.message, 'success');
+                    showToast('' + data.message, 'success');
                     closeAddChannelModal();
                     loadChannels();
                     loadDashboardStats();
                 } else {
-                    showToast('❌ ' + data.error, 'error');
+                    showToast('' + data.error, 'error');
                 }
             } catch (e) {
-                showToast('❌ Failed to add channel: ' + e.message, 'error');
+                showToast('Failed to add channel: ' + e.message, 'error');
             } finally {
                 btn.disabled = false;
             }
@@ -1675,7 +1686,7 @@
         }
 
         async function removeChannel(url) {
-            showToast('⏳ Removing channel...', 'success');
+            showToast('Removing channel...', 'success');
             try {
                 const resp = await fetch('/api/channels/remove', {
                     method: 'POST',
@@ -1684,15 +1695,15 @@
                 });
                 const data = await resp.json();
                 if (data.success) {
-                    showToast('✅ ' + data.message, 'success');
+                    showToast('' + data.message, 'success');
                     loadChannels();
                     loadDashboardStats();
                     document.getElementById('videos-section').style.display = 'none';
                 } else {
-                    showToast('❌ ' + data.error, 'error');
+                    showToast('' + data.error, 'error');
                 }
             } catch (e) {
-                showToast('❌ Failed to remove channel: ' + e.message, 'error');
+                showToast('Failed to remove channel: ' + e.message, 'error');
             }
         }
 
@@ -1700,7 +1711,7 @@
             // Encoded at the call site — see the comment there on why
             // escapeHtml is not the right tool inside an inline handler.
             try { channelUrl = decodeURIComponent(channelUrl); } catch (e) { /* leave as-is */ }
-            showToast('⏳ Updating download mode...', 'success');
+            showToast('Updating download mode...', 'success');
             try {
                 const resp = await fetch('/api/channels/mode', {
                     method: 'POST',
@@ -1709,13 +1720,13 @@
                 });
                 const data = await resp.json();
                 if (data.success) {
-                    showToast('✅ Download mode updated to ' + newMode, 'success');
+                    showToast('Download mode updated to ' + newMode, 'success');
                     loadChannels();
                 } else {
-                    showToast('❌ ' + data.error, 'error');
+                    showToast('' + data.error, 'error');
                 }
             } catch (e) {
-                showToast('❌ Failed to update mode: ' + e.message, 'error');
+                showToast('Failed to update mode: ' + e.message, 'error');
             }
         }
 
@@ -1726,7 +1737,7 @@
             showConfirmModal(
                 'Download all videos from this channel?\n\nThis may take a while for large channels.',
                 async function() {
-                    showToast('⏳ Starting batch download...', 'success');
+                    showToast('Starting batch download...', 'success');
                     try {
                         const resp = await fetch('/api/channels/download-all', {
                             method: 'POST',
@@ -1735,14 +1746,14 @@
                         });
                         const data = await resp.json();
                         if (data.success) {
-                            showToast('✅ ' + data.message, 'success');
+                            showToast('' + data.message, 'success');
                             loadChannels();
                             loadDownloads();
                         } else {
-                            showToast('❌ ' + data.error, 'error');
+                            showToast('' + data.error, 'error');
                         }
                     } catch (e) {
-                        showToast('❌ Batch download failed: ' + e.message, 'error');
+                        showToast('Batch download failed: ' + e.message, 'error');
                     }
                 }
             );
@@ -1786,14 +1797,14 @@
                 if (data.parent_path) {
                     const parentEscaped = data.parent_path.replace(/\\/g, '\\\\');
                     html += `<div class="folder-item" data-path="${parentEscaped}" style="padding:10px 14px;cursor:pointer;border-radius:6px;transition:all 0.15s;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgb(var(--ov) / 0.04);">
-                        <span style="font-size:1.1em;">📂</span>
+                        <span style="font-size:1.1em;"><svg class=i><use href=#i-folder-open /></svg></span>
                         <span style="color:var(--text-soft);">.. (parent)</span>
                     </div>`;
                 }
                 data.entries.forEach(entry => {
                     const entryEscaped = entry.path.replace(/\\/g, '\\\\');
                     html += `<div class="folder-item" data-path="${entryEscaped}" style="padding:10px 14px;cursor:pointer;border-radius:6px;transition:all 0.15s;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgb(var(--ov) / 0.04);">
-                        <span style="font-size:1.1em;">📁</span>
+                        <span style="font-size:1.1em;"><svg class=i><use href=#i-folder /></svg></span>
                         <span style="flex:1;color:var(--text);">${escapeHtml(entry.name)}</span>
                         <span style="font-size:0.72em;color:var(--text-faint);font-family:Consolas,monospace;">${escapeHtml(entry.path)}</span>
                     </div>`;
@@ -1816,13 +1827,13 @@
             const pathEl = document.getElementById('folder-browser-path');
             const currentPath = pathEl.textContent;
             if (!currentPath || currentPath === '(Drives)') {
-                showToast('❌ Please navigate to a folder first', 'error');
+                showToast('Please navigate to a folder first', 'error');
                 return;
             }
             if (_folderBrowserTarget) {
                 document.getElementById(_folderBrowserTarget).value = currentPath;
                 closeFolderBrowser();
-                showToast('✅ Path selected: ' + currentPath, 'success');
+                showToast('Path selected: ' + currentPath, 'success');
             }
         }
 
@@ -1830,7 +1841,7 @@
             const input = document.getElementById('folder-browser-input');
             const path = input.value.trim();
             if (!path) {
-                showToast('❌ Please enter a path', 'error');
+                showToast('Please enter a path', 'error');
                 return;
             }
             loadFolderBrowser(path);
@@ -1904,7 +1915,7 @@
             const btn = document.getElementById('plex-oauth-btn');
             const statusEl = document.getElementById('plex-oauth-status');
             btn.disabled = true;
-            btn.textContent = '⏳ Connecting...';
+            btn.innerHTML = '<svg class=i><use href=#i-clock /></svg> Connecting...';
             statusEl.innerHTML = '<div style="color:var(--warn-text);">Initiating Plex OAuth...</div>';
 
             try {
@@ -1914,19 +1925,19 @@
                 if (data.success && data.auth_url) {
                     statusEl.innerHTML = `
                         <div style="margin-top:8px;padding:12px;background:rgb(var(--info-rgb) / 0.1);border:1px solid rgb(var(--info-rgb) / 0.2);border-radius:6px;">
-                            <div style="color:var(--info-text);font-weight:500;margin-bottom:8px;">🔑 Plex Authorization Required</div>
+                            <div style="color:var(--info-text);font-weight:500;margin-bottom:8px;"><svg class=i><use href=#i-key /></svg> Plex Authorization Required</div>
                             <p style="font-size:0.9em;color:var(--text-soft);margin-bottom:12px;">
                                 Click the button below to authorize Vidshelf with your Plex account.
                                 A new tab will open with Plex's secure login page.
                             </p>
                             <a href="${escapeHtml(data.auth_url)}" target="_blank" class="btn btn-primary" style="display:inline-block;padding:12px 24px;text-decoration:none;font-size:1em;">
-                                🔗 Authorize with Plex
+                                <svg class=i><use href=#i-link /></svg> Authorize with Plex
                             </a>
                             <div style="margin-top:12px;font-size:0.85em;color:var(--text-muted);">
                                 After authorizing, click "Check Authorization" below.
                             </div>
                             <button class="btn btn-secondary" onclick="checkPlexOAuth()" style="margin-top:8px;padding:10px 20px;">
-                                ✅ Check Authorization
+                                <svg class=i><use href=#i-check-circle /></svg> Check Authorization
                             </button>
                             <div id="plex-oauth-check-status" style="margin-top:8px;font-size:0.85em;color:var(--text-muted);"></div>
                         </div>
@@ -1936,25 +1947,25 @@
                 } else {
                     statusEl.innerHTML = '<div style="color:var(--danger-text);">Failed to initiate Plex OAuth. Please try again.</div>';
                     btn.disabled = false;
-                    btn.textContent = '🔗 Connect to Plex';
+                    btn.innerHTML = '<svg class=i><use href=#i-link /></svg> Connect to Plex';
                 }
             } catch (e) {
                 statusEl.innerHTML = '<div style="color:var(--danger-text);">Error: ' + escapeHtml(e.message) + '</div>';
                 btn.disabled = false;
-                btn.textContent = '🔗 Connect to Plex';
+                btn.innerHTML = '<svg class=i><use href=#i-link /></svg> Connect to Plex';
             }
         }
 
         async function checkPlexOAuth() {
             const statusEl = document.getElementById('plex-oauth-check-status');
-            statusEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Checking authorization...</div>';
+            statusEl.innerHTML = '<div style="color:var(--warn-text);"><svg class=i><use href=#i-clock /></svg> Checking authorization...</div>';
 
             try {
                 const resp = await fetch('/api/plex/oauth/check', { method: 'POST' });
                 const data = await resp.json();
 
                 if (data.status === 'success') {
-                    statusEl.innerHTML = '<div style="color:var(--ok-text);">✅ Plex authorized successfully!</div>';
+                    statusEl.innerHTML = '<div style="color:var(--ok-text);"><svg class=i><use href=#i-check-circle /></svg> Plex authorized successfully!</div>';
                     // Show server selection
                     if (data.servers && data.servers.length > 0) {
                         showPlexServerSelection(data.servers, data.account);
@@ -1965,11 +1976,11 @@
                     // Refresh connection status
                     setTimeout(checkPlexConnection, 1000);
                 } else if (data.status === 'pending') {
-                    statusEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Not yet authorized. Please complete authorization in the Plex tab, then click "Check Authorization" again.</div>';
+                    statusEl.innerHTML = '<div style="color:var(--warn-text);"><svg class=i><use href=#i-clock /></svg> Not yet authorized. Please complete authorization in the Plex tab, then click "Check Authorization" again.</div>';
                 } else if (data.status === 'failed') {
-                    statusEl.innerHTML = '<div style="color:var(--danger-text);">❌ Authorization failed or expired. Please click "Connect to Plex" to try again.</div>';
+                    statusEl.innerHTML = '<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> Authorization failed or expired. Please click "Connect to Plex" to try again.</div>';
                     document.getElementById('plex-oauth-btn').disabled = false;
-                    document.getElementById('plex-oauth-btn').textContent = '🔗 Connect to Plex';
+                    document.getElementById('plex-oauth-btn').innerHTML = '<svg class=i><use href=#i-link /></svg> Connect to Plex';
                 }
             } catch (e) {
                 statusEl.innerHTML = '<div style="color:var(--danger-text);">Error: ' + escapeHtml(e.message) + '</div>';
@@ -1999,7 +2010,7 @@
                          onmouseleave="this.style.background='rgb(var(--ov) / 0.03)'"
                          onclick="selectPlexServer('${encodeURIComponent(srv.uri || '')}', '${encodeURIComponent(srv.name || '')}')">
                         <div style="display:flex;align-items:center;gap:10px;">
-                            <span style="font-size:1.2em;">🖥</span>
+                            <span style="font-size:1.2em;"><svg class=i><use href=#i-monitor /></svg></span>
                             <div>
                                 <div style="font-weight:600;color:var(--text-strong);">${escapeHtml(srv.name)}</div>
                                 <div style="font-size:0.8em;color:var(--text-muted);">${escapeHtml(srv.uri || 'No URI')} • Last seen: ${lastSeen}</div>
@@ -2017,7 +2028,7 @@
             try { uri = decodeURIComponent(uri); } catch (e) { /* leave as-is */ }
             try { name = decodeURIComponent(name); } catch (e) { /* leave as-is */ }
             if (!uri) {
-                showToast('❌ This server has no accessible URI', 'error');
+                showToast('This server has no accessible URI', 'error');
                 return;
             }
 
@@ -2033,13 +2044,13 @@
                     document.getElementById('plex-server-selected').style.display = 'block';
                     document.getElementById('plex-server-name').textContent = name;
                     document.getElementById('plex-server-url').textContent = uri;
-                    showToast('✅ Connected to ' + name, 'success');
+                    showToast('Connected to ' + name, 'success');
                     checkPlexConnection();
                 } else {
-                    showToast('❌ Failed to save server: ' + data.error, 'error');
+                    showToast('Failed to save server: ' + data.error, 'error');
                 }
             } catch (e) {
-                showToast('❌ Error: ' + e.message, 'error');
+                showToast('Error: ' + e.message, 'error');
             }
         }
 
@@ -2048,8 +2059,8 @@ async function findPlexLibraries() {
             const statusEl = document.getElementById('plex-library-status');
             const picker = document.getElementById('plex-library-picker');
             btn.disabled = true;
-            btn.textContent = '⏳ Searching...';
-            statusEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Listing Plex libraries...</div>';
+            btn.innerHTML = '<svg class=i><use href=#i-clock /></svg> Searching...';
+            statusEl.innerHTML = '<div style="color:var(--warn-text);"><svg class=i><use href=#i-clock /></svg> Listing Plex libraries...</div>';
             picker.style.display = 'none';
 
             try {
@@ -2058,7 +2069,7 @@ async function findPlexLibraries() {
                 const libraries = data.libraries || [];
 
                 if (libraries.length === 0) {
-                    statusEl.innerHTML = '<div style="color:var(--danger-text);">❌ No libraries found. Check server_url and token.</div>';
+                    statusEl.innerHTML = '<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> No libraries found. Check server_url and token.</div>';
                     return;
                 }
 
@@ -2086,7 +2097,7 @@ async function findPlexLibraries() {
                 statusEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
-                btn.textContent = '🔍 Find Libraries';
+                btn.innerHTML = '<svg class=i><use href=#i-search /></svg> Find Libraries';
             }
         }
 
@@ -2099,7 +2110,7 @@ async function findPlexLibraries() {
             if (!libraryKey) return;
 
             btn.disabled = true;
-            btn.textContent = '⏳ Saving...';
+            btn.innerHTML = '<svg class=i><use href=#i-clock /></svg> Saving...';
             try {
                 const resp = await fetch('/api/plex/config', {
                     method: 'POST',
@@ -2108,18 +2119,18 @@ async function findPlexLibraries() {
                 });
                 const data = await resp.json();
                 if (data.success) {
-                    statusEl.innerHTML = `<div style="color:var(--ok-text);">✅ Saved: ${escapeHtml(libraryTitle)}</div>`;
+                    statusEl.innerHTML = `<div style="color:var(--ok-text);"><svg class=i><use href=#i-check-circle /></svg> Saved: ${escapeHtml(libraryTitle)}</div>`;
                     document.getElementById('plex-library-key').textContent = libraryKey;
-                    showToast('✅ Library saved', 'success');
+                    showToast('Library saved', 'success');
                     checkPlexConnection();
                 } else {
-                    statusEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error)}</div>`;
+                    statusEl.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(data.error)}</div>`;
                 }
             } catch (e) {
                 statusEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
-                btn.textContent = '💾 Save Selected Library';
+                btn.innerHTML = '<svg class=i><use href=#i-save /></svg> Save Selected Library';
             }
         }
 
@@ -2127,8 +2138,8 @@ async function findPlexLibraries() {
             const btn = document.getElementById('plex-sync-btn');
             const resultEl = document.getElementById('plex-collections-result');
             btn.disabled = true;
-            btn.textContent = '⏳ Syncing...';
-            resultEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Syncing Plex collections...</div>';
+            btn.innerHTML = '<svg class=i><use href=#i-clock /></svg> Syncing...';
+            resultEl.innerHTML = '<div style="color:var(--warn-text);"><svg class=i><use href=#i-clock /></svg> Syncing Plex collections...</div>';
 
             try {
                 const resp = await fetch('/api/plex/collections/sync', { method: 'POST' });
@@ -2137,40 +2148,40 @@ async function findPlexLibraries() {
                 if (data.results) {
                     let html = '<div style="margin-top:12px;">';
                     data.results.forEach(r => {
-                        const status = r.collection_created ? '✅' : '❌';
+                        const status = r.collection_created ? '<svg class=i><use href=#i-check-circle /></svg>' : '<svg class=i><use href=#i-x-circle /></svg>';
                         const errors = r.errors && r.errors.length > 0 ? ` (${escapeHtml(r.errors.join(', '))})` : '';
                         html += `<div style="font-size:0.85em;color:var(--text-soft);margin-bottom:4px;">${status} ${escapeHtml(r.artist)}: ${r.videos_found} videos${errors}</div>`;
                     });
                     html += '</div>';
                     resultEl.innerHTML = html;
-                    showToast(`✅ Synced ${data.results.length} collections`, 'success');
+                    showToast(`Synced ${data.results.length} collections`, 'success');
                 } else if (data.result) {
                     const r = data.result;
-                    const status = r.collection_created ? '✅' : '❌';
+                    const status = r.collection_created ? '<svg class=i><use href=#i-check-circle /></svg>' : '<svg class=i><use href=#i-x-circle /></svg>';
                     const errors = r.errors && r.errors.length > 0 ? ` (${escapeHtml(r.errors.join(', '))})` : '';
                     resultEl.innerHTML = `<div style="font-size:0.85em;color:var(--text-soft);">${status} ${escapeHtml(r.artist)}: ${r.videos_found} videos${errors}</div>`;
-                    showToast(`✅ Synced collection for ${r.artist}`, 'success');
+                    showToast(`Synced collection for ${r.artist}`, 'success');
                 } else {
-                    resultEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error || 'Sync failed')}</div>`;
+                    resultEl.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(data.error || 'Sync failed')}</div>`;
                 }
             } catch (e) {
                 resultEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
-                btn.textContent = '🔄 Sync Collections';
+                btn.innerHTML = '<svg class=i><use href=#i-refresh /></svg> Sync Collections';
             }
         }
 
         async function checkPlexCollectionsStatus() {
             const resultEl = document.getElementById('plex-collections-result');
-            resultEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Checking collection status...</div>';
+            resultEl.innerHTML = '<div style="color:var(--warn-text);"><svg class=i><use href=#i-clock /></svg> Checking collection status...</div>';
 
             try {
                 const resp = await fetch('/api/plex/collections/status');
                 const data = await resp.json();
 
                 if (data.error) {
-                    resultEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error)}</div>`;
+                    resultEl.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(data.error)}</div>`;
                     return;
                 }
 
@@ -2184,7 +2195,7 @@ async function findPlexLibraries() {
 
                 if (data.folders) {
                     data.folders.forEach(f => {
-                        const icon = f.has_collection ? '✅' : '⬜';
+                        const icon = f.has_collection ? '<svg class=i><use href=#i-check-circle /></svg>' : '<svg class=i><use href=#i-circle /></svg>';
                         html += `<div style="font-size:0.85em;color:var(--text-soft);margin-bottom:2px;">${icon} ${escapeHtml(f.artist)}</div>`;
                     });
                 }
@@ -2199,15 +2210,15 @@ async function findPlexLibraries() {
             const btn = document.getElementById('plex-clean-titles-btn');
             const resultEl = document.getElementById('plex-collections-result');
             btn.disabled = true;
-            btn.textContent = '⏳ Cleaning...';
-            resultEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Cleaning up video titles...</div>';
+            btn.innerHTML = '<svg class=i><use href=#i-clock /></svg> Cleaning...';
+            resultEl.innerHTML = '<div style="color:var(--warn-text);"><svg class=i><use href=#i-clock /></svg> Cleaning up video titles...</div>';
 
             try {
                 const resp = await fetch('/api/plex/titles/clean', { method: 'POST' });
                 const data = await resp.json();
 
                 if (data.errors && data.errors.length > 0 && data.scanned === 0) {
-                    resultEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.errors.join(', '))}</div>`;
+                    resultEl.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(data.errors.join(', '))}</div>`;
                     return;
                 }
 
@@ -2226,12 +2237,12 @@ async function findPlexLibraries() {
                 }
                 html += '</div>';
                 resultEl.innerHTML = html;
-                showToast(`✅ Cleaned ${data.cleaned} of ${data.scanned} titles`, 'success');
+                showToast(`Cleaned ${data.cleaned} of ${data.scanned} titles`, 'success');
             } catch (e) {
                 resultEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
-                btn.textContent = '🧹 Clean Up Titles';
+                btn.innerHTML = '<svg class=i><use href=#i-broom /></svg> Clean Up Titles';
             }
         }
 
@@ -2239,8 +2250,8 @@ async function findPlexLibraries() {
             const btn = document.getElementById('plex-title-cards-btn');
             const resultEl = document.getElementById('plex-collections-result');
             btn.disabled = true;
-            btn.textContent = '⏳ Generating...';
-            resultEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Generating title-card posters (this can take a bit for a large library)...</div>';
+            btn.innerHTML = '<svg class=i><use href=#i-clock /></svg> Generating...';
+            resultEl.innerHTML = '<div style="color:var(--warn-text);"><svg class=i><use href=#i-clock /></svg> Generating title-card posters (this can take a bit for a large library)...</div>';
 
             try {
                 const resp = await fetch('/api/plex/title-cards/generate', {
@@ -2251,7 +2262,7 @@ async function findPlexLibraries() {
                 const data = await resp.json();
 
                 if (data.error) {
-                    resultEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error)}</div>`;
+                    resultEl.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(data.error)}</div>`;
                     return;
                 }
 
@@ -2265,12 +2276,12 @@ async function findPlexLibraries() {
                 }
                 html += '</div>';
                 resultEl.innerHTML = html;
-                showToast(`✅ Generated ${data.total_generated} title card(s)`, 'success');
+                showToast(`Generated ${data.total_generated} title card(s)`, 'success');
             } catch (e) {
                 resultEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
-                btn.textContent = '🖼️ Generate Title Cards';
+                btn.innerHTML = '<svg class=i><use href=#i-image /></svg> Generate Title Cards';
             }
         }
 
@@ -2278,15 +2289,15 @@ async function findPlexLibraries() {
             const btn = document.getElementById('plex-dedupe-btn');
             const resultEl = document.getElementById('plex-collections-result');
             btn.disabled = true;
-            btn.textContent = '⏳ Checking...';
-            resultEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Looking for duplicate collections...</div>';
+            btn.innerHTML = '<svg class=i><use href=#i-clock /></svg> Checking...';
+            resultEl.innerHTML = '<div style="color:var(--warn-text);"><svg class=i><use href=#i-clock /></svg> Looking for duplicate collections...</div>';
 
             try {
                 const resp = await fetch('/api/plex/collections/dedupe', { method: 'POST' });
                 const data = await resp.json();
 
                 if (data.error) {
-                    resultEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error)}</div>`;
+                    resultEl.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(data.error)}</div>`;
                     return;
                 }
 
@@ -2297,7 +2308,7 @@ async function findPlexLibraries() {
                     </div>`;
                 if (data.deleted.length > 0) {
                     data.deleted.forEach(d => {
-                        html += `<div style="font-size:0.8em;color:var(--text-soft);margin-bottom:2px;">🗑️ ${escapeHtml(d.title)}</div>`;
+                        html += `<div style="font-size:0.8em;color:var(--text-soft);margin-bottom:2px;"><svg class=i><use href=#i-trash /></svg> ${escapeHtml(d.title)}</div>`;
                     });
                 }
                 if (data.errors && data.errors.length > 0) {
@@ -2306,13 +2317,13 @@ async function findPlexLibraries() {
                 html += '</div>';
                 resultEl.innerHTML = html;
                 showToast(data.groups_found === 0
-                    ? '✅ No duplicate collections found'
-                    : `✅ Removed ${data.deleted.length} duplicate collection(s)`, 'success');
+                    ? 'No duplicate collections found'
+                    : `Removed ${data.deleted.length} duplicate collection(s)`, 'success');
             } catch (e) {
                 resultEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
-                btn.textContent = '🧬 Remove Duplicate Collections';
+                btn.innerHTML = '<svg class=i><use href=#i-copy /></svg> Remove Duplicate Collections';
             }
         }
 
@@ -2438,11 +2449,11 @@ async function findPlexLibraries() {
                     body: JSON.stringify(body)
                 });
                 const data = await resp.json();
-                if (data.error) { showToast('❌ ' + data.error, 'error'); return; }
-                showToast('✅ Monitoring settings saved', 'success');
+                if (data.error) { showToast('' + data.error, 'error'); return; }
+                showToast('Monitoring settings saved', 'success');
                 loadMonitorStatus();
             } catch (e) {
-                showToast('❌ Could not save monitoring settings', 'error');
+                showToast('Could not save monitoring settings', 'error');
             }
         }
 
@@ -2450,20 +2461,20 @@ async function findPlexLibraries() {
             const btn = document.getElementById('monitor-run-btn');
             const original = btn.textContent;
             btn.disabled = true;
-            btn.textContent = '⏳ Checking…';
+            btn.innerHTML = '<svg class=i><use href=#i-clock /></svg> Checking…';
             try {
                 // Generous timeout: this fetches every monitored channel's video
                 // list from YouTube, which is slow and outside our control.
                 const resp = await fetchWithTimeout('/api/monitor/run', { method: 'POST' }, 120000);
                 const data = await resp.json();
-                if (data.error) { showToast('❌ ' + data.error, 'error'); return; }
+                if (data.error) { showToast('' + data.error, 'error'); return; }
                 const started = (data.results || []).reduce((n, r) => n + (r.started || 0), 0);
                 showToast(started
-                    ? `✅ Queued ${started} new video(s)`
-                    : '✅ Checked — nothing new', 'success');
+                    ? `Queued ${started} new video(s)`
+                    : 'Checked — nothing new', 'success');
                 loadMonitorStatus();
             } catch (e) {
-                showToast('❌ Check failed: ' + describeFetchError(e), 'error');
+                showToast('Check failed: ' + describeFetchError(e), 'error');
             } finally {
                 btn.disabled = false;
                 btn.textContent = original;
@@ -2510,7 +2521,7 @@ async function findPlexLibraries() {
                     body: JSON.stringify(body)
                 });
                 const data = await resp.json();
-                if (data.error) { showToast('❌ ' + data.error, 'error'); return; }
+                if (data.error) { showToast('' + data.error, 'error'); return; }
                 if (urlEl) urlEl.value = '';
                 const n = data.notifications || {};
                 const hint = document.getElementById('notify-url-hint');
@@ -2519,9 +2530,9 @@ async function findPlexLibraries() {
                         ? `Saved${n.detected_kind ? ' — detected as ' + n.detected_kind : ''}. Leave blank to keep it.`
                         : 'No URL saved yet.';
                 }
-                showToast('✅ Notification settings saved', 'success');
+                showToast('Notification settings saved', 'success');
             } catch (e) {
-                showToast('❌ Could not save notification settings', 'error');
+                showToast('Could not save notification settings', 'error');
             }
         }
 
@@ -2534,10 +2545,10 @@ async function findPlexLibraries() {
                 const resp = await fetchWithTimeout('/api/notifications/test', { method: 'POST' }, 20000);
                 const data = await resp.json();
                 out.innerHTML = data.success
-                    ? `<span style="color:var(--ok-text);">✅ ${escapeHtml(data.detail)}</span>`
-                    : `<span style="color:var(--danger-text);">❌ ${escapeHtml(data.detail || data.error || 'failed')}</span>`;
+                    ? `<span style="color:var(--ok-text);"><svg class=i><use href=#i-check-circle /></svg> ${escapeHtml(data.detail)}</span>`
+                    : `<span style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(data.detail || data.error || 'failed')}</span>`;
             } catch (e) {
-                out.innerHTML = `<span style="color:var(--danger-text);">❌ ${escapeHtml(describeFetchError(e))}</span>`;
+                out.innerHTML = `<span style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(describeFetchError(e))}</span>`;
             } finally {
                 btn.disabled = false;
             }
@@ -2571,10 +2582,10 @@ async function findPlexLibraries() {
                     body: JSON.stringify(body)
                 });
                 const data = await resp.json();
-                if (data.error) { showToast('❌ ' + data.error, 'error'); return; }
-                showToast('✅ Retention settings saved', 'success');
+                if (data.error) { showToast('' + data.error, 'error'); return; }
+                showToast('Retention settings saved', 'success');
             } catch (e) {
-                showToast('❌ Could not save retention settings', 'error');
+                showToast('Could not save retention settings', 'error');
             }
         }
 
@@ -2587,7 +2598,7 @@ async function findPlexLibraries() {
                 const resp = await fetchWithTimeout('/api/retention/plan', {}, 60000);
                 const p = await resp.json();
                 if (p.error) {
-                    out.innerHTML = `<div style="color:var(--danger-text);">⚠️ ${escapeHtml(p.error)}</div>`;
+                    out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-alert /></svg> ${escapeHtml(p.error)}</div>`;
                     return;
                 }
                 // Per-root problems must be surfaced: a root skipped because it
@@ -2595,11 +2606,11 @@ async function findPlexLibraries() {
                 const rootErrors = (p.roots || []).filter(r => r.error);
                 const warn = rootErrors.length
                     ? '<div style="margin-bottom:10px;">' + rootErrors.map(r =>
-                        `<div style="color:var(--warn-text);font-size:0.88em;">⚠️ ${escapeHtml(r.root)}: ${escapeHtml(r.error)}</div>`
+                        `<div style="color:var(--warn-text);font-size:0.88em;"><svg class=i><use href=#i-alert /></svg> ${escapeHtml(r.root)}: ${escapeHtml(r.error)}</div>`
                       ).join('') + '</div>'
                     : '';
                 if (!p.candidate_count) {
-                    out.innerHTML = warn + `<div style="color:var(--ok-text);">✅ Nothing to delete — `
+                    out.innerHTML = warn + `<div style="color:var(--ok-text);"><svg class=i><use href=#i-check-circle /></svg> Nothing to delete — `
                         + `${p.artists_scanned} artist(s), ${p.total_files} video(s) across `
                         + `${(p.roots || []).length} root(s), keeping newest ${p.keep_last_per_artist} each.</div>`;
                     return;
@@ -2618,13 +2629,13 @@ async function findPlexLibraries() {
                 }
                 html += '</div>';
                 html += `<button class="btn" style="margin-top:12px;background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.35);"`
-                    + ` onclick="applyRetention(${p.candidate_count})">🗑 Delete these ${p.candidate_count} file(s)</button>`;
+                    + ` onclick="applyRetention(${p.candidate_count})"><svg class=i><use href=#i-trash /></svg> Delete these ${p.candidate_count} file(s)</button>`;
                 if (!p.enabled) {
                     html += '<div class="help-text" style="margin-top:8px;">Retention is disabled — enable it above before deleting.</div>';
                 }
                 out.innerHTML = html;
             } catch (e) {
-                out.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(describeFetchError(e))}</div>`;
+                out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(describeFetchError(e))}</div>`;
             } finally {
                 btn.disabled = false;
             }
@@ -2645,18 +2656,18 @@ async function findPlexLibraries() {
                 }, 120000);
                 const data = await resp.json();
                 if (!data.success) {
-                    out.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error || data.plan_error || 'failed')}</div>`;
+                    out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(data.error || data.plan_error || 'failed')}</div>`;
                     return;
                 }
                 const gb = (data.freed_bytes / (1024 ** 3)).toFixed(2);
-                let html = `<div style="color:var(--ok-text);">✅ Deleted ${data.deleted_count} file(s), freed ${gb} GB.</div>`;
+                let html = `<div style="color:var(--ok-text);"><svg class=i><use href=#i-check-circle /></svg> Deleted ${data.deleted_count} file(s), freed ${gb} GB.</div>`;
                 if ((data.failed || []).length) {
                     html += `<div style="color:var(--danger-text);margin-top:6px;">${data.failed.length} deletion(s) failed.</div>`;
                 }
                 out.innerHTML = html;
-                showToast(`✅ Freed ${gb} GB`, 'success');
+                showToast(`Freed ${gb} GB`, 'success');
             } catch (e) {
-                out.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(describeFetchError(e))}</div>`;
+                out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(describeFetchError(e))}</div>`;
             }
         }
 
@@ -2681,18 +2692,18 @@ async function findPlexLibraries() {
                 const resp = await fetchWithTimeout('/api/duplicates/plan?policy=' + encodeURIComponent(policy), {}, 120000);
                 const p = await resp.json();
                 if (p.error) {
-                    out.innerHTML = `<div style="color:var(--danger-text);">⚠️ ${escapeHtml(p.error)}</div>`;
+                    out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-alert /></svg> ${escapeHtml(p.error)}</div>`;
                     return;
                 }
                 // A root skipped because it looks unmounted must be visible, not silent.
                 const rootErrors = (p.roots || []).filter(r => r.error);
                 const warn = rootErrors.length
                     ? '<div style="margin-bottom:10px;">' + rootErrors.map(r =>
-                        `<div style="color:var(--warn-text);font-size:0.88em;">⚠️ ${escapeHtml(r.root)}: ${escapeHtml(r.error)}</div>`
+                        `<div style="color:var(--warn-text);font-size:0.88em;"><svg class=i><use href=#i-alert /></svg> ${escapeHtml(r.root)}: ${escapeHtml(r.error)}</div>`
                       ).join('') + '</div>'
                     : '';
                 if (!p.candidate_count) {
-                    out.innerHTML = warn + `<div style="color:var(--ok-text);">✅ No duplicates found — `
+                    out.innerHTML = warn + `<div style="color:var(--ok-text);"><svg class=i><use href=#i-check-circle /></svg> No duplicates found — `
                         + `${p.files_with_ids} video file(s) checked across ${(p.roots || []).length} folder(s).</div>`;
                     return;
                 }
@@ -2704,8 +2715,8 @@ async function findPlexLibraries() {
                 html += '<div style="max-height:260px;overflow:auto;border:1px solid rgb(var(--ov) / 0.06);border-radius:8px;padding:8px;">';
                 html += p.groups.map(g =>
                     '<div style="margin-bottom:8px;">'
-                    + duplicateFileLine(g.keep, '✅ keep  ', 'var(--ok-text)')
-                    + g.remove.map(r => duplicateFileLine(r, '🗑 remove', 'var(--danger-text)')).join('')
+                    + duplicateFileLine(g.keep, '<svg class=i><use href=#i-check-circle /></svg> keep  ', 'var(--ok-text)')
+                    + g.remove.map(r => duplicateFileLine(r, '<svg class=i><use href=#i-trash /></svg> remove', 'var(--danger-text)')).join('')
                     + '</div>'
                 ).join('');
                 if (p.groups_truncated) {
@@ -2713,10 +2724,10 @@ async function findPlexLibraries() {
                 }
                 html += '</div>';
                 html += `<button class="btn" style="margin-top:12px;background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.35);"`
-                    + ` onclick="applyDuplicates(${p.candidate_count})">🗑 Delete these ${p.candidate_count} duplicate file(s)</button>`;
+                    + ` onclick="applyDuplicates(${p.candidate_count})"><svg class=i><use href=#i-trash /></svg> Delete these ${p.candidate_count} duplicate file(s)</button>`;
                 out.innerHTML = html;
             } catch (e) {
-                out.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(describeFetchError(e))}</div>`;
+                out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(describeFetchError(e))}</div>`;
             } finally {
                 btn.disabled = false;
             }
@@ -2741,11 +2752,11 @@ async function findPlexLibraries() {
                         }, 180000);
                         const data = await resp.json();
                         if (!data.success) {
-                            out.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error || 'failed')}</div>`;
+                            out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(data.error || 'failed')}</div>`;
                             return;
                         }
                         const gb = (data.freed_bytes / (1024 ** 3)).toFixed(2);
-                        let html = `<div style="color:var(--ok-text);">✅ Deleted ${data.deleted_count} duplicate file(s), freed ${gb} GB.</div>`;
+                        let html = `<div style="color:var(--ok-text);"><svg class=i><use href=#i-check-circle /></svg> Deleted ${data.deleted_count} duplicate file(s), freed ${gb} GB.</div>`;
                         if ((data.failed || []).length) {
                             html += `<div style="color:var(--danger-text);margin-top:6px;">${data.failed.length} deletion(s) failed.</div>`;
                         }
@@ -2757,10 +2768,10 @@ async function findPlexLibraries() {
                         }
                         out.innerHTML = html;
                         duplicatesPlanId = null;
-                        showToast(`✅ Freed ${gb} GB`, 'success');
+                        showToast(`Freed ${gb} GB`, 'success');
                         loadDashboardStats();
                     } catch (e) {
-                        out.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(describeFetchError(e))}</div>`;
+                        out.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(describeFetchError(e))}</div>`;
                     }
                 }
             );
@@ -2796,7 +2807,7 @@ async function findPlexLibraries() {
                     const ok = !!(info.found || info.available);
                     // A missing optional item is information, not a fault —
                     // painting it red would imply something is broken.
-                    const icon = ok ? '✅' : (r.optional ? 'ℹ️' : '❌');
+                    const icon = ok ? '<svg class=i><use href=#i-check-circle /></svg>' : (r.optional ? '<svg class=i><use href=#i-info /></svg>' : '<svg class=i><use href=#i-x-circle /></svg>');
                     const color = ok ? 'var(--ok-text)' : (r.optional ? 'var(--text-muted)' : 'var(--danger-text)');
                     let detail = ok ? 'found' : 'not found';
                     if (ok && info.version) detail = `v${escapeHtml(info.version)}`;
@@ -2824,21 +2835,21 @@ async function findPlexLibraries() {
             const btn = document.getElementById('conversion-scan-btn');
             const resultEl = document.getElementById('conversion-result');
             btn.disabled = true;
-            btn.textContent = '⏳ Scanning...';
-            resultEl.innerHTML = '<div style="color:var(--warn-text);">⏳ Scanning your library for non-compatible videos...</div>';
+            btn.innerHTML = '<svg class=i><use href=#i-clock /></svg> Scanning...';
+            resultEl.innerHTML = '<div style="color:var(--warn-text);"><svg class=i><use href=#i-clock /></svg> Scanning your library for non-compatible videos...</div>';
 
             try {
                 const resp = await fetch('/api/conversion/scan', { method: 'POST' });
                 const data = await resp.json();
                 if (data.error) {
-                    resultEl.innerHTML = `<div style="color:var(--danger-text);">❌ ${escapeHtml(data.error)}</div>`;
+                    resultEl.innerHTML = `<div style="color:var(--danger-text);"><svg class=i><use href=#i-x-circle /></svg> ${escapeHtml(data.error)}</div>`;
                     return;
                 }
                 let html = `<div style="padding:12px;background:rgb(var(--ov) / 0.03);border-radius:8px;">
                     <div style="font-size:0.9em;color:var(--text-soft);">
                         ${data.needs_conversion === 0
-                            ? '✅ Everything is already Plex-compatible.'
-                            : `⚠️ <strong style="color:var(--warn-text);">${data.needs_conversion}</strong> video(s) need conversion.`}
+                            ? '<svg class=i><use href=#i-check-circle /></svg> Everything is already Plex-compatible.'
+                            : `<svg class=i><use href=#i-alert /></svg> <strong style="color:var(--warn-text);">${data.needs_conversion}</strong> video(s) need conversion.`}
                     </div>`;
                 if (data.files && data.files.length > 0) {
                     html += '<div style="margin-top:8px;font-size:0.78em;color:var(--text-muted);max-height:200px;overflow-y:auto;">';
@@ -2852,7 +2863,7 @@ async function findPlexLibraries() {
                 resultEl.innerHTML = `<div style="color:var(--danger-text);">Error: ${escapeHtml(e.message)}</div>`;
             } finally {
                 btn.disabled = false;
-                btn.textContent = '🔍 Scan Library';
+                btn.innerHTML = '<svg class=i><use href=#i-search /></svg> Scan Library';
             }
         }
 
@@ -2864,18 +2875,18 @@ async function findPlexLibraries() {
                 const resp = await fetch('/api/conversion/start', { method: 'POST' });
                 const data = await resp.json();
                 if (data.error) {
-                    showToast('❌ ' + data.error, 'error');
+                    showToast('' + data.error, 'error');
                     btn.disabled = false;
                     return;
                 }
                 resultEl.innerHTML = '';
-                showToast('⚙️ Conversion job started — this can take a while for large videos', 'success');
+                showToast('Conversion job started — this can take a while for large videos', 'success');
                 document.getElementById('conversion-progress').style.display = 'block';
                 if (conversionPollInterval) clearInterval(conversionPollInterval);
                 conversionPollInterval = setInterval(pollConversionStatus, 2000);
                 pollConversionStatus();
             } catch (e) {
-                showToast('❌ Error: ' + e.message, 'error');
+                showToast('Error: ' + e.message, 'error');
                 btn.disabled = false;
             }
         }
@@ -2933,8 +2944,8 @@ async function findPlexLibraries() {
                         const resultEl = document.getElementById('conversion-result');
                         let html = `<div style="padding:12px;background:rgb(var(--ov) / 0.03);border-radius:8px;">
                             <div style="font-size:0.9em;color:var(--text-soft);">
-                                ✅ Converted: <span style="color:var(--ok-text);">${data.converted}</span> |
-                                ❌ Failed: <span style="color:var(--danger-text);">${data.failed}</span>
+                                <svg class=i><use href=#i-check-circle /></svg> Converted: <span style="color:var(--ok-text);">${data.converted}</span> |
+                                <svg class=i><use href=#i-x-circle /></svg> Failed: <span style="color:var(--danger-text);">${data.failed}</span>
                             </div>`;
                         if (data.errors && data.errors.length > 0) {
                             html += '<div style="margin-top:8px;font-size:0.78em;color:var(--danger-text);max-height:150px;overflow-y:auto;">';
@@ -2943,7 +2954,7 @@ async function findPlexLibraries() {
                         }
                         html += '</div>';
                         resultEl.innerHTML = html;
-                        showToast(`✅ Conversion finished: ${data.converted} converted, ${data.failed} failed`, data.failed > 0 ? 'error' : 'success');
+                        showToast(`Conversion finished: ${data.converted} converted, ${data.failed} failed`, data.failed > 0 ? 'error' : 'success');
                     }
                 } else {
                     document.getElementById('conversion-progress-label').textContent = 'Converting...';
@@ -2965,13 +2976,13 @@ async function findPlexLibraries() {
                         });
                         const data = await resp.json();
                         if (data.success) {
-                            showToast('✅ Plex disconnected', 'success');
+                            showToast('Plex disconnected', 'success');
                             checkPlexConnection();
                         } else {
-                            showToast('❌ ' + data.error, 'error');
+                            showToast('' + data.error, 'error');
                         }
                     } catch (e) {
-                        showToast('❌ Error: ' + e.message, 'error');
+                        showToast('Error: ' + e.message, 'error');
                     }
                 }
             );
@@ -3183,7 +3194,7 @@ function swapArtwork() {
     }
     const btn = document.getElementById('swap-art-swap-btn');
     btn.disabled = true;
-    btn.textContent = '⏳ Swapping...';
+    btn.innerHTML = '<svg class=i><use href=#i-clock /></svg> Swapping...';
     fetch('/api/artwork/swap', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -3192,20 +3203,20 @@ function swapArtwork() {
         .then(r => r.json())
         .then(data => {
             if (data.success) {
-                showToast('✅ ' + (data.message || 'Artwork swapped successfully'), 'success');
+                showToast('' + (data.message || 'Artwork swapped successfully'), 'success');
                 const img = document.getElementById('swap-art-current-preview');
                 img.dataset.bust = Date.now();
                 updateSwapArtCurrentPreview(artist);
             } else {
-                showToast('❌ ' + (data.error || 'Failed to swap artwork'), 'error');
+                showToast('' + (data.error || 'Failed to swap artwork'), 'error');
             }
         })
         .catch(e => {
-            showToast('❌ Error: ' + e.message, 'error');
+            showToast('Error: ' + e.message, 'error');
         })
         .finally(() => {
             btn.disabled = false;
-            btn.textContent = '🔁 Swap Artwork';
+            btn.innerHTML = '<svg class=i><use href=#i-refresh /></svg> Swap Artwork';
         });
 }
 
@@ -3235,7 +3246,7 @@ async function loadArtistsPage() {
         const data = await resp.json();
         if (data.error) {
             container.className = 'empty-state';
-            container.innerHTML = `<div class="empty-icon">⚠️</div><p>Error loading artists: ${escapeHtml(data.error)}</p>`
+            container.innerHTML = `<div class="empty-icon"><svg class=i><use href=#i-alert /></svg></div><p>Error loading artists: ${escapeHtml(data.error)}</p>`
                 + '<button class="btn btn-secondary" onclick="loadArtistsPage()">Retry</button>';
             _artistsAll = [];
             updateArtistFilterSummary(0, 0);
@@ -3245,7 +3256,7 @@ async function loadArtistsPage() {
         renderArtistList();
     } catch (e) {
         container.className = 'empty-state';
-        container.innerHTML = `<div class="empty-icon">⚠️</div><p>Couldn't load artists — ${escapeHtml(describeFetchError(e))}.</p>`
+        container.innerHTML = `<div class="empty-icon"><svg class=i><use href=#i-alert /></svg></div><p>Couldn't load artists — ${escapeHtml(describeFetchError(e))}.</p>`
             + '<button class="btn btn-secondary" onclick="loadArtistsPage()">Retry</button>';
         _artistsAll = [];
         updateArtistFilterSummary(0, 0);
@@ -3317,7 +3328,7 @@ function renderArtistList() {
 
     if (total === 0) {
         container.className = 'empty-state';
-        container.innerHTML = '<div class="empty-icon">🎤</div><p>No artists yet. Download some music videos to see them here.</p>';
+        container.innerHTML = '<div class="empty-icon"><svg class=i><use href=#i-mic /></svg></div><p>No artists yet. Download some music videos to see them here.</p>';
         updateArtistFilterSummary(0, 0);
         return;
     }
@@ -3329,7 +3340,7 @@ function renderArtistList() {
         // Distinct from the "no artists at all" state above: here the library
         // isn't empty, the filters just exclude everything, so offer the way out.
         container.className = 'empty-state';
-        container.innerHTML = '<div class="empty-icon">🔍</div><p>No artists match these filters.</p>'
+        container.innerHTML = '<div class="empty-icon"><svg class=i><use href=#i-search /></svg></div><p>No artists match these filters.</p>'
             + '<button class="btn btn-secondary" onclick="resetArtistFilters()">Reset filters</button>';
         return;
     }

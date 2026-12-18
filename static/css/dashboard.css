@@ -16,6 +16,21 @@ body {
     min-height: 100vh;
 }
 
+/* Icons (templates/_icons.svg). Stroke icons that inherit the text colour. */
+.i {
+    width: 1.15em;
+    height: 1.15em;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vertical-align: -0.22em;
+    pointer-events: none;
+}
+.toast .toast-icon { margin-right: 8px; }
+
 /* Sidebar */
 .sidebar {
     position: fixed;

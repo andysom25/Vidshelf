@@ -10,7 +10,8 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
 </head>
 <body>
-    <button type="button" class="mobile-nav-toggle" id="mobile-nav-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation">☰</button>
+    {% include '_icons.svg' %}
+    <button type="button" class="mobile-nav-toggle" id="mobile-nav-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation"><svg class="i"><use href="#i-menu"/></svg></button>
     <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="toggleSidebar()"></div>
 
     <!-- Sidebar -->
@@ -20,29 +21,29 @@
         </div>
         <nav class="sidebar-nav">
             <a href="#" class="active" data-page="dashboard">
-                <span class="icon">📊</span> Dashboard
+                <span class="icon"><svg class="i"><use href="#i-grid"/></svg></span> Dashboard
             </a>
             <a href="#" data-page="channels">
-                <span class="icon">📺</span> Channels
+                <span class="icon"><svg class="i"><use href="#i-tv"/></svg></span> Channels
             </a>
             <a href="#" data-page="downloads">
-                <span class="icon">⬇️</span> Downloads
+                <span class="icon"><svg class="i"><use href="#i-download"/></svg></span> Downloads
             </a>
 <a href="#" data-page="music-videos">
-    <span class="icon">🎵</span> Music Videos
+    <span class="icon"><svg class="i"><use href="#i-music"/></svg></span> Music Videos
 </a>
 <a href="#" data-page="artists">
-    <span class="icon">🎤</span> Artists
+    <span class="icon"><svg class="i"><use href="#i-mic"/></svg></span> Artists
 </a>
 <div class="sidebar-section-label">Tools</div>
 <a href="#" data-page="create-collection" id="create-collection-link">
-    <span class="icon">🗂️</span> Create Plex Collection
+    <span class="icon"><svg class="i"><use href="#i-layers"/></svg></span> Create Plex Collection
 </a>
 <a href="#" data-page="swap-art" id="swap-art-link">
-    <span class="icon">🖼️</span> Swap Artwork
+    <span class="icon"><svg class="i"><use href="#i-image"/></svg></span> Swap Artwork
 </a>
             <a href="#" data-page="settings">
-                <span class="icon">⚙️</span> Settings
+                <span class="icon"><svg class="i"><use href="#i-sliders"/></svg></span> Settings
             </a>
         </nav>
         <div class="sidebar-footer">
@@ -78,18 +79,18 @@
             </div>
 
             <div id="getting-started-card" style="display:none;background:rgb(var(--accent-rgb) / 0.06);border:1px solid rgb(var(--accent-rgb) / 0.2);border-radius:10px;padding:18px 20px;margin-bottom:20px;position:relative;">
-                <button onclick="dismissGettingStarted()" title="Dismiss" style="position:absolute;top:12px;right:14px;background:none;border:none;color:var(--text-muted);font-size:1.1em;cursor:pointer;line-height:1;">✕</button>
-                <h3 style="margin:0 0 4px 0;font-size:1.05em;">👋 Getting Started</h3>
+                <button onclick="dismissGettingStarted()" title="Dismiss" style="position:absolute;top:12px;right:14px;background:none;border:none;color:var(--text-muted);font-size:1.1em;cursor:pointer;line-height:1;"><svg class="i"><use href="#i-x"/></svg></button>
+                <h3 style="margin:0 0 4px 0;font-size:1.05em;"><svg class="i"><use href="#i-hand"/></svg> Getting Started</h3>
                 <p class="text-muted" style="margin:0 0 12px 0;font-size:0.88em;">A few things to try to get the most out of Vidshelf:</p>
                 <div style="display:flex;flex-direction:column;gap:8px;">
                     <div id="gs-step-channel" class="gs-step" style="cursor:pointer;font-size:0.9em;" onclick="navigateTo('channels')">
-                        <span class="gs-step-icon">⬜</span> Add a YouTube channel to monitor — <span style="color:var(--text-muted);">Channels page</span>
+                        <span class="gs-step-icon"><svg class="i"><use href="#i-circle"/></svg></span> Add a YouTube channel to monitor — <span style="color:var(--text-muted);">Channels page</span>
                     </div>
                     <div id="gs-step-download" class="gs-step" style="cursor:pointer;font-size:0.9em;" onclick="navigateTo('music-videos')">
-                        <span class="gs-step-icon">⬜</span> Download your first video — try the <span style="color:var(--text-muted);">Music Videos</span> search
+                        <span class="gs-step-icon"><svg class="i"><use href="#i-circle"/></svg></span> Download your first video — try the <span style="color:var(--text-muted);">Music Videos</span> search
                     </div>
                     <div id="gs-step-plex" class="gs-step" style="cursor:pointer;font-size:0.9em;" onclick="navigateTo('settings')">
-                        <span class="gs-step-icon">⬜</span> (Optional) Connect Plex for automatic artwork, collections &amp; title cards — <span style="color:var(--text-muted);">Settings page</span>
+                        <span class="gs-step-icon"><svg class="i"><use href="#i-circle"/></svg></span> (Optional) Connect Plex for automatic artwork, collections &amp; title cards — <span style="color:var(--text-muted);">Settings page</span>
                     </div>
                 </div>
             </div>
@@ -99,22 +100,22 @@
                  previously shown four numbers that all read 0 or "--". -->
             <div class="stats-grid">
                 <div class="stat-card" onclick="navigateTo('artists')">
-                    <div class="stat-icon">🎤</div>
+                    <div class="stat-icon"><svg class="i"><use href="#i-mic"/></svg></div>
                     <div class="stat-label">Artists</div>
                     <div class="stat-value" id="stat-artists">--</div>
                 </div>
                 <div class="stat-card" onclick="navigateTo('artists')">
-                    <div class="stat-icon">🎬</div>
+                    <div class="stat-icon"><svg class="i"><use href="#i-film"/></svg></div>
                     <div class="stat-label">Videos</div>
                     <div class="stat-value" id="stat-library-videos">--</div>
                 </div>
                 <div class="stat-card" onclick="navigateTo('artists')">
-                    <div class="stat-icon">💾</div>
+                    <div class="stat-icon"><svg class="i"><use href="#i-drive"/></svg></div>
                     <div class="stat-label">Library Size</div>
                     <div class="stat-value" id="stat-disk">--</div>
                 </div>
                 <div class="stat-card" onclick="navigateTo('downloads')">
-                    <div class="stat-icon">✨</div>
+                    <div class="stat-icon"><svg class="i"><use href="#i-sparkles"/></svg></div>
                     <div class="stat-label">Added (30 days)
                         <!-- The caveat matters enough to surface. Vidshelf has
                              never recorded download timestamps — the tracker
@@ -157,7 +158,7 @@
                     <div class="dash-panel-head">
                         <h3>Recently added</h3>
                         <button class="btn btn-sm" onclick="loadDashboardStats(true)"
-                                title="Rescan the library now">↻</button>
+                                title="Rescan the library now"><svg class="i"><use href="#i-refresh"/></svg></button>
                     </div>
                     <div id="recently-added"><p class="text-muted">Loading…</p></div>
                 </div>
@@ -168,17 +169,17 @@
                 <h3 class="dash-section-title">Channel monitoring</h3>
                 <div class="stats-grid">
                     <div class="stat-card" onclick="navigateTo('channels')">
-                        <div class="stat-icon">📺</div>
+                        <div class="stat-icon"><svg class="i"><use href="#i-tv"/></svg></div>
                         <div class="stat-label">Monitored Channels</div>
                         <div class="stat-value" id="stat-channels">--</div>
                     </div>
                     <div class="stat-card" onclick="navigateTo('channels')">
-                        <div class="stat-icon">🆕</div>
+                        <div class="stat-icon"><svg class="i"><use href="#i-sparkles"/></svg></div>
                         <div class="stat-label">New Available</div>
                         <div class="stat-value" id="stat-videos">--</div>
                     </div>
                     <div class="stat-card" onclick="navigateTo('downloads')">
-                        <div class="stat-icon">⬇️</div>
+                        <div class="stat-icon"><svg class="i"><use href="#i-download"/></svg></div>
                         <div class="stat-label">Downloads</div>
                         <div class="stat-value" id="stat-downloads">0</div>
                     </div>
@@ -196,8 +197,8 @@
                 <div class="section-header">
                     <h3>Monitored Channels</h3>
                     <div>
-                        <button class="btn btn-primary" onclick="showAddChannelModal()">➕ Add Channel</button>
-                        <button class="btn btn-secondary" onclick="loadChannelVideos()">🔄 Refresh Videos</button>
+                        <button class="btn btn-primary" onclick="showAddChannelModal()"><svg class="i"><use href="#i-plus"/></svg> Add Channel</button>
+                        <button class="btn btn-secondary" onclick="loadChannelVideos()"><svg class="i"><use href="#i-refresh"/></svg> Refresh Videos</button>
                     </div>
                 </div>
                 <div id="channels-list" class="loading">
@@ -232,7 +233,7 @@
         <!-- Music Videos Page -->
         <div id="page-music-videos" class="page" style="display:none;">
             <div class="page-header">
-                <h1>🎵 Music Videos</h1>
+                <h1><svg class="i"><use href="#i-music"/></svg> Music Videos</h1>
                 <p>Search for and download the best music videos by artist</p>
             </div>
             <div class="section">
@@ -241,7 +242,7 @@
                         <input type="text" id="music-video-search-input" placeholder="Search for an artist... (e.g. Foo Fighters)" 
                                style="flex:1;padding:12px 16px;background:var(--bg);border:1px solid rgb(var(--ov) / 0.1);border-radius:8px;color:var(--text);font-size:1em;transition:border-color 0.2s;" 
                                onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='rgb(var(--ov) / 0.1)'">
-                        <button class="btn btn-primary" onclick="searchMusicVideos()" id="music-video-search-btn" style="padding:12px 28px;">🔍 Search</button>
+                        <button class="btn btn-primary" onclick="searchMusicVideos()" id="music-video-search-btn" style="padding:12px 28px;"><svg class="i"><use href="#i-search"/></svg> Search</button>
                     </div>
                     <div class="help-text" style="margin-top:8px;">Searches YouTube for official music videos, ranked by quality signals (official channel, views, title quality)</div>
                 </div>
@@ -289,7 +290,7 @@
         <!-- Artists Page -->
         <div id="page-artists" class="page" style="display:none;">
             <div class="page-header">
-                <h1>🎤 Artists</h1>
+                <h1><svg class="i"><use href="#i-mic"/></svg> Artists</h1>
                 <p>Artists you're tracking and the videos downloaded for each</p>
             </div>
             <div class="section">
@@ -298,7 +299,7 @@
                         <input type="text" id="artist-search" placeholder="Search artists..." oninput="onArtistFilterInput()"
                                aria-label="Search artists by name" autocomplete="off">
                         <button type="button" class="artist-search-clear" id="artist-search-clear"
-                                onclick="clearArtistSearch()" aria-label="Clear search" title="Clear search">✕</button>
+                                onclick="clearArtistSearch()" aria-label="Clear search" title="Clear search"><svg class="i"><use href="#i-x"/></svg></button>
                     </div>
                     <select id="artist-filter-artwork" aria-label="Filter by artwork status" onchange="renderArtistList()">
                         <option value="all">Artwork: any</option>
@@ -337,7 +338,7 @@
             <!-- Change Password -->
             <div class="section">
                 <div class="section-header">
-                    <h3>🔑 Change Password</h3>
+                    <h3><svg class="i"><use href="#i-key"/></svg> Change Password</h3>
                 </div>
                 <div style="max-width:400px;">
                     <div class="form-group">
@@ -359,7 +360,7 @@
             <!-- Plex Base Path -->
             <div class="section">
                 <div class="section-header">
-                    <h3>📂 Plex Media Base Path</h3>
+                    <h3><svg class="i"><use href="#i-folder-open"/></svg> Plex Media Base Path</h3>
                 </div>
                 <p class="text-muted mb-12">
                     The root folder that Plex monitors for media files. 
@@ -371,18 +372,18 @@
                         <label for="settings-plex-path">Plex Base Path</label>
                         <div style="display:flex;gap:8px;">
                             <input type="text" id="settings-plex-path" placeholder="D:\PlexMedia\YouTube or \\server\share\videos" autocomplete="off" style="font-family:Consolas,monospace;flex:1;">
-                            <button class="btn btn-secondary btn-sm" onclick="openFolderBrowser('settings-plex-path')" title="Browse folders" style="white-space:nowrap;display:flex;align-items:center;gap:4px;">📁 Browse</button>
+                            <button class="btn btn-secondary btn-sm" onclick="openFolderBrowser('settings-plex-path')" title="Browse folders" style="white-space:nowrap;display:flex;align-items:center;gap:4px;"><svg class="i"><use href="#i-folder"/></svg> Browse</button>
                         </div>
                         <div class="help-text">Current: <span id="plex-base-path-display" style="color:var(--text-soft);font-family:Consolas,monospace;"></span></div>
                     </div>
-                    <button class="btn btn-primary" onclick="savePlexBasePath()">💾 Save Base Path</button>
+                    <button class="btn btn-primary" onclick="savePlexBasePath()"><svg class="i"><use href="#i-save"/></svg> Save Base Path</button>
                 </div>
             </div>
 
             <!-- Music Video Plex Path -->
             <div class="section">
                 <div class="section-header">
-                    <h3>🎵 Music Video Plex Path</h3>
+                    <h3><svg class="i"><use href="#i-music"/></svg> Music Video Plex Path</h3>
                 </div>
                 <p class="text-muted mb-12">
                     The folder where downloaded music videos will be stored for Plex to monitor.
@@ -393,20 +394,20 @@
                         <label for="settings-music-video-path">Music Video Plex Path</label>
                         <div style="display:flex;gap:8px;">
                             <input type="text" id="settings-music-video-path" placeholder="D:\PlexMedia\MusicVideos or ./downloads/music_videos" autocomplete="off" style="font-family:Consolas,monospace;flex:1;">
-                            <button class="btn btn-secondary btn-sm" onclick="openFolderBrowser('settings-music-video-path')" title="Browse folders" style="white-space:nowrap;display:flex;align-items:center;gap:4px;">📁 Browse</button>
+                            <button class="btn btn-secondary btn-sm" onclick="openFolderBrowser('settings-music-video-path')" title="Browse folders" style="white-space:nowrap;display:flex;align-items:center;gap:4px;"><svg class="i"><use href="#i-folder"/></svg> Browse</button>
                         </div>
                         <div class="help-text">Current: <span id="music-video-path-display" style="color:var(--text-soft);font-family:Consolas,monospace;"></span></div>
                         <div class="help-text">Where music videos are downloaded to, and the folder Vidshelf watches for artist artwork and Plex collections.</div>
                         <div id="music-path-conflict" style="display:none;"></div>
                     </div>
-                    <button class="btn btn-primary" onclick="saveMusicVideoPath()">💾 Save Music Video Path</button>
+                    <button class="btn btn-primary" onclick="saveMusicVideoPath()"><svg class="i"><use href="#i-save"/></svg> Save Music Video Path</button>
                 </div>
             </div>
 
             <!-- Plex Configuration -->
             <div class="section" id="plex-settings-section">
                 <div class="section-header">
-                    <h3>🎬 Plex Integration</h3>
+                    <h3><svg class="i"><use href="#i-film"/></svg> Plex Integration</h3>
                 </div>
                 <p class="text-muted mb-12">
                     Connect to your Plex Media Server to enable collection management, artwork sync, and library refresh.
@@ -418,21 +419,21 @@
                 <div id="plex-oauth-section" style="display:none;">
                     <div style="background:var(--bg);border:1px solid rgb(var(--ov) / 0.06);border-radius:8px;padding:20px;margin-bottom:16px;">
                         <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-                            <span style="font-size:1.5em;">🔑</span>
+                            <span style="font-size:1.5em;"><svg class="i"><use href="#i-key"/></svg></span>
                             <div>
                                 <div style="font-weight:600;color:var(--text-strong);">Step 1: Authenticate with Plex</div>
                                 <div style="font-size:0.85em;color:var(--text-muted);">Click the button below to open Plex's secure login page</div>
                             </div>
                         </div>
                         <button class="btn btn-primary" onclick="startPlexOAuth()" id="plex-oauth-btn">
-                            🔗 Connect to Plex
+                            <svg class="i"><use href="#i-link"/></svg> Connect to Plex
                         </button>
                         <div id="plex-oauth-status" style="margin-top:12px;font-size:0.9em;color:var(--text-muted);"></div>
                     </div>
                     <div id="plex-server-section" style="display:none;">
                         <div style="background:var(--bg);border:1px solid rgb(var(--ov) / 0.06);border-radius:8px;padding:20px;margin-bottom:16px;">
                             <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-                                <span style="font-size:1.5em;">🖥</span>
+                                <span style="font-size:1.5em;"><svg class="i"><use href="#i-monitor"/></svg></span>
                                 <div>
                                     <div style="font-weight:600;color:var(--text-strong);">Step 2: Select Plex Server</div>
                                     <div style="font-size:0.85em;color:var(--text-muted);">Choose which Plex server to use</div>
@@ -440,20 +441,20 @@
                             </div>
                             <div id="plex-server-list"></div>
                             <div id="plex-server-selected" style="display:none;margin-top:12px;padding:12px;background:rgb(var(--ok-rgb) / 0.1);border:1px solid rgb(var(--ok-rgb) / 0.2);border-radius:6px;">
-                                <div style="color:var(--ok-text);font-weight:500;">✅ Connected to: <span id="plex-server-name"></span></div>
+                                <div style="color:var(--ok-text);font-weight:500;"><svg class="i"><use href="#i-check-circle"/></svg> Connected to: <span id="plex-server-name"></span></div>
                                 <div style="font-size:0.85em;color:var(--text-muted);margin-top:4px;">Server URL: <span id="plex-server-url" style="font-family:Consolas,monospace;color:var(--text-soft);"></span></div>
                             </div>
                         </div>
                         <div style="background:var(--bg);border:1px solid rgb(var(--ov) / 0.06);border-radius:8px;padding:20px;margin-bottom:16px;">
                             <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-                                <span style="font-size:1.5em;">📚</span>
+                                <span style="font-size:1.5em;"><svg class="i"><use href="#i-library"/></svg></span>
                                 <div>
                                     <div style="font-weight:600;color:var(--text-strong);">Step 3: Choose Library</div>
                                     <div style="font-size:0.85em;color:var(--text-muted);">Find your Music Videos library and confirm it's the right one before saving</div>
                                 </div>
                             </div>
                             <button class="btn btn-secondary" onclick="findPlexLibraries()" id="plex-discover-btn">
-                                🔍 Find Libraries
+                                <svg class="i"><use href="#i-search"/></svg> Find Libraries
                             </button>
                             <div id="plex-library-picker" style="display:none;margin-top:14px;">
                                 <div class="form-group">
@@ -462,7 +463,7 @@
                                     <div class="help-text" id="plex-library-auto-note"></div>
                                 </div>
                                 <button class="btn btn-primary btn-sm" onclick="savePlexLibrary()" id="plex-save-library-btn">
-                                    💾 Save Selected Library
+                                    <svg class="i"><use href="#i-save"/></svg> Save Selected Library
                                 </button>
                             </div>
                             <div id="plex-library-status" style="margin-top:12px;font-size:0.9em;color:var(--text-muted);"></div>
@@ -472,7 +473,7 @@
                 <div id="plex-connected-section" style="display:none;">
                     <div style="background:rgb(var(--ok-rgb) / 0.08);border:1px solid rgb(var(--ok-rgb) / 0.2);border-radius:8px;padding:16px;margin-bottom:16px;">
                         <div style="display:flex;align-items:center;gap:10px;">
-                            <span style="font-size:1.3em;">✅</span>
+                            <span style="font-size:1.3em;"><svg class="i"><use href="#i-check-circle"/></svg></span>
                             <div>
                                 <div style="font-weight:600;color:var(--ok-text);">Plex Connected</div>
                                 <div style="font-size:0.85em;color:var(--text-muted);">
@@ -485,22 +486,22 @@
                     </div>
                     <div style="display:flex;gap:10px;flex-wrap:wrap;">
                         <button class="btn btn-secondary" onclick="syncPlexCollections()" id="plex-sync-btn">
-                            🔄 Sync Collections
+                            <svg class="i"><use href="#i-refresh"/></svg> Sync Collections
                         </button>
                         <button class="btn btn-secondary" onclick="checkPlexCollectionsStatus()" id="plex-status-btn">
-                            📊 Collection Status
+                            <svg class="i"><use href="#i-grid"/></svg> Collection Status
                         </button>
                         <button class="btn btn-secondary" onclick="cleanUpPlexTitles()" id="plex-clean-titles-btn">
-                            🧹 Clean Up Titles
+                            <svg class="i"><use href="#i-broom"/></svg> Clean Up Titles
                         </button>
                         <button class="btn btn-secondary" onclick="generatePlexTitleCards()" id="plex-title-cards-btn">
-                            🖼️ Generate Title Cards
+                            <svg class="i"><use href="#i-image"/></svg> Generate Title Cards
                         </button>
                         <button class="btn btn-secondary" onclick="dedupePlexCollections()" id="plex-dedupe-btn">
-                            🧬 Remove Duplicate Collections
+                            <svg class="i"><use href="#i-copy"/></svg> Remove Duplicate Collections
                         </button>
                         <button class="btn" style="background:rgb(var(--danger-rgb) / 0.12);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.25);" onclick="disconnectPlex()">
-                            🔌 Disconnect Plex
+                            <svg class="i"><use href="#i-plug"/></svg> Disconnect Plex
                         </button>
                     </div>
                     <div id="plex-collections-result" style="margin-top:16px;"></div>
@@ -510,7 +511,7 @@
             <!-- Video Format Compatibility -->
             <div class="section">
                 <div class="section-header">
-                    <h3>🎞️ Video Format Compatibility</h3>
+                    <h3><svg class="i"><use href="#i-film"/></svg> Video Format Compatibility</h3>
                 </div>
                 <p class="text-muted mb-12">
                     Converts videos to H.264 video + AAC audio in an MP4 container — the format the
@@ -522,10 +523,10 @@
                 </p>
                 <div style="display:flex;gap:10px;flex-wrap:wrap;">
                     <button class="btn btn-secondary" onclick="scanConversionCandidates()" id="conversion-scan-btn">
-                        🔍 Scan Library
+                        <svg class="i"><use href="#i-search"/></svg> Scan Library
                     </button>
                     <button class="btn btn-primary" onclick="startConversion()" id="conversion-start-btn">
-                        ⚙️ Convert All Non-Compatible Videos
+                        <svg class="i"><use href="#i-sliders"/></svg> Convert All Non-Compatible Videos
                     </button>
                 </div>
                 <div id="conversion-result" style="margin-top:16px;"></div>
@@ -544,7 +545,7 @@
             <!-- System Health -->
             <div class="section">
                 <div class="section-header">
-                    <h3>🩺 System Health</h3>
+                    <h3><svg class="i"><use href="#i-activity"/></svg> System Health</h3>
                 </div>
                 <p class="text-muted mb-12">
                     Checks the external tools this app depends on — most useful if you're running
@@ -575,7 +576,7 @@
             <!-- Automatic Channel Monitoring -->
             <div class="section">
                 <div class="section-header">
-                    <h3>🕒 Automatic Channel Monitoring</h3>
+                    <h3><svg class="i"><use href="#i-clock"/></svg> Automatic Channel Monitoring</h3>
                 </div>
                 <p class="text-muted mb-12">
                     Checks your monitored channels on a timer and downloads anything new.
@@ -600,7 +601,7 @@
                                style="width:120px;" onchange="saveMonitorConfig()">
                     </div>
                     <button class="btn btn-secondary" id="monitor-run-btn" onclick="runMonitorNow()">
-                        🔄 Check now
+                        <svg class="i"><use href="#i-refresh"/></svg> Check now
                     </button>
                 </div>
                 <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-top:14px;padding-top:14px;border-top:1px solid rgb(var(--ov) / 0.06);">
@@ -629,7 +630,7 @@
             <!-- Notifications -->
             <div class="section">
                 <div class="section-header">
-                    <h3>🔔 Notifications</h3>
+                    <h3><svg class="i"><use href="#i-bell"/></svg> Notifications</h3>
                 </div>
                 <p class="text-muted mb-12">
                     Sends a message when something happens while you're not watching.
@@ -676,7 +677,7 @@
                         </div>
                     </div>
                     <button class="btn btn-secondary" onclick="testNotify()" id="notify-test-btn">
-                        📨 Send test notification
+                        <svg class="i"><use href="#i-send"/></svg> Send test notification
                     </button>
                     <div id="notify-test-result" class="help-text" style="margin-top:8px;"></div>
                 </div>
@@ -685,7 +686,7 @@
             <!-- Storage Retention -->
             <div class="section">
                 <div class="section-header">
-                    <h3>🧹 Storage Retention</h3>
+                    <h3><svg class="i"><use href="#i-broom"/></svg> Storage Retention</h3>
                 </div>
                 <p class="text-muted mb-12">
                     Deletes the oldest videos once an artist folder holds more than you
@@ -705,7 +706,7 @@
                                style="width:120px;" onchange="saveRetentionConfig()">
                     </div>
                     <button class="btn btn-secondary" onclick="previewRetention()" id="retention-preview-btn">
-                        🔍 Preview what would be deleted
+                        <svg class="i"><use href="#i-search"/></svg> Preview what would be deleted
                     </button>
                 </div>
                 <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin-top:14px;padding-top:14px;border-top:1px solid rgb(var(--ov) / 0.06);">
@@ -728,7 +729,7 @@
             <!-- Duplicate files -->
             <div class="section">
                 <div class="section-header">
-                    <h3>🧬 Duplicate Videos</h3>
+                    <h3><svg class="i"><use href="#i-copy"/></svg> Duplicate Videos</h3>
                 </div>
                 <p class="text-muted mb-12">
                     Finds the <em>same YouTube video</em> saved more than once, whether in two
@@ -748,7 +749,7 @@
                         </select>
                     </div>
                     <button class="btn btn-secondary" onclick="scanDuplicates()" id="duplicates-scan-btn">
-                        🔍 Scan for duplicates
+                        <svg class="i"><use href="#i-search"/></svg> Scan for duplicates
                     </button>
                 </div>
                 <div id="duplicates-result" style="margin-top:14px;"></div>
@@ -757,20 +758,20 @@
             <!-- Download History -->
             <div class="section">
                 <div class="section-header">
-                    <h3>📥 Download History</h3>
+                    <h3><svg class="i"><use href="#i-inbox"/></svg> Download History</h3>
                 </div>
                 <p class="text-muted mb-12">
                     Clears the record of which videos have been downloaded. 
                     This will allow "New Only" mode to re-download previously skipped videos.
                     <strong style="color:var(--text);">Files are NOT deleted.</strong>
                 </p>
-                <button class="btn" style="background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.3);" onclick="confirmClearDownloads()">🗑 Clear Download History</button>
+                <button class="btn" style="background:rgb(var(--danger-rgb) / 0.15);color:var(--danger-text);border:1px solid rgb(var(--danger-rgb) / 0.3);" onclick="confirmClearDownloads()"><svg class="i"><use href="#i-trash"/></svg> Clear Download History</button>
             </div>
 
             <!-- System Info -->
             <div class="section">
                 <div class="section-header">
-                    <h3>🖥 System Info</h3>
+                    <h3><svg class="i"><use href="#i-monitor"/></svg> System Info</h3>
                 </div>
                 <div id="system-info-content" class="loading">
                     <div class="spinner"></div>
@@ -781,7 +782,7 @@
             <!-- Raw Config -->
             <div class="section">
                 <div class="section-header">
-                    <h3>⚙ Raw Configuration</h3>
+                    <h3><svg class="i"><use href="#i-sliders"/></svg> Raw Configuration</h3>
                 </div>
                 <div id="config-content" class="loading">
                     <div class="spinner"></div>
@@ -808,8 +809,8 @@
                             <label for="swap-art-image-url">New Image URL</label>
                             <input type="url" id="swap-art-image-url" placeholder="https://example.com/image.jpg">
                         </div>
-                        <button class="btn btn-secondary" id="swap-art-search-btn" onclick="searchArtworkImages()">🔍 Search Images</button>
-                        <button class="btn btn-primary" id="swap-art-swap-btn" onclick="swapArtwork()" style="margin-left:8px;">🔁 Swap Artwork</button>
+                        <button class="btn btn-secondary" id="swap-art-search-btn" onclick="searchArtworkImages()"><svg class="i"><use href="#i-search"/></svg> Search Images</button>
+                        <button class="btn btn-primary" id="swap-art-swap-btn" onclick="swapArtwork()" style="margin-left:8px;"><svg class="i"><use href="#i-refresh"/></svg> Swap Artwork</button>
                     </div>
                     <div style="flex:0 0 auto;">
                         <label style="display:block;font-size:0.85em;color:var(--text-muted);margin-bottom:6px;font-weight:500;">Current Artwork</label>
@@ -827,8 +828,8 @@
     <div id="add-channel-modal" class="modal-overlay">
         <div class="modal">
             <div class="modal-header">
-                <h3>➕ Add YouTube Channel</h3>
-                <button class="modal-close" onclick="closeAddChannelModal()">✕</button>
+                <h3><svg class="i"><use href="#i-plus"/></svg> Add YouTube Channel</h3>
+                <button class="modal-close" onclick="closeAddChannelModal()"><svg class="i"><use href="#i-x"/></svg></button>
             </div>
             <div class="form-group">
                 <label for="channel-url">Channel URL *</label>
@@ -865,12 +866,12 @@
     <div id="folder-browser-modal" class="modal-overlay">
         <div class="modal" style="width:580px;">
             <div class="modal-header">
-                <h3>📁 Browse Folders</h3>
-                <button class="modal-close" onclick="closeFolderBrowser()">✕</button>
+                <h3><svg class="i"><use href="#i-folder"/></svg> Browse Folders</h3>
+                <button class="modal-close" onclick="closeFolderBrowser()"><svg class="i"><use href="#i-x"/></svg></button>
             </div>
             <div style="display:flex;gap:8px;margin-bottom:12px;">
                 <input type="text" id="folder-browser-input" placeholder="Enter path directly — e.g. D:\Media, \\server\share\folder" autocomplete="off" style="flex:1;padding:8px 12px;background:var(--bg);border:1px solid rgb(var(--ov) / 0.1);border-radius:6px;color:var(--text);font-family:Consolas,monospace;font-size:0.85em;">
-                <button class="btn btn-secondary btn-sm" onclick="goToFolderBrowserPath()" style="display:flex;align-items:center;gap:4px;">➡️ Go</button>
+                <button class="btn btn-secondary btn-sm" onclick="goToFolderBrowserPath()" style="display:flex;align-items:center;gap:4px;"><svg class="i"><use href="#i-arrow-right"/></svg> Go</button>
             </div>
             <div style="background:var(--bg);padding:10px 14px;border-radius:6px;margin-bottom:12px;font-size:0.85em;color:var(--text-soft);font-family:Consolas,monospace;word-break:break-all;" id="folder-browser-path">
                 /
@@ -880,7 +881,7 @@
             </div>
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="closeFolderBrowser()">Cancel</button>
-                <button class="btn btn-primary" onclick="selectFolderBrowser()">📁 Select This Folder</button>
+                <button class="btn btn-primary" onclick="selectFolderBrowser()"><svg class="i"><use href="#i-folder"/></svg> Select This Folder</button>
             </div>
         </div>
     </div>
@@ -889,8 +890,8 @@
 <div id="confirm-modal" class="modal-overlay">
     <div class="modal" style="width:380px;">
         <div class="modal-header">
-            <h3>⚠️ Confirm</h3>
-            <button class="modal-close" id="confirm-modal-close">✕</button>
+            <h3><svg class="i"><use href="#i-alert"/></svg> Confirm</h3>
+            <button class="modal-close" id="confirm-modal-close"><svg class="i"><use href="#i-x"/></svg></button>
         </div>
         <p id="confirm-message" style="color:var(--text-soft);font-size:0.95em;line-height:1.5;margin-bottom:8px;"></p>
         <div class="modal-footer">
