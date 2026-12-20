@@ -112,24 +112,64 @@ def search_theaudiodb(artist_name):
         return None
 
 
-def search_musicbrainz(artist_name):
-    """Search MusicBrainz for artist MBID, then try Cover Art Archive."""
-    # Step 1: search for artist
-    url = f"https://musicbrainz.org/ws/2/artist/?query={quote(artist_name)}&fmt=json&limit=1"
+def _name_keys(name):
+    """Comparison keys for an artist name: accents, case and punctuation dropped, and a
+    leading "The" optional ("The Killers" matches "Killers")."""
+    folded = titles._fold(name)
+    if not folded:
+        return set()
+    return {folded, folded[3:] if folded.startswith('the') and len(folded) > 3 else 'the' + folded}
+
+
+def pick_musicbrainz_artist(candidates, artist_name):
+    """The MusicBrainz artist that actually IS `artist_name`, or None.
+
+    The lookup used to take whatever MusicBrainz ranked first (`limit=1`). Its search is
+    fuzzy, so for an obscure or misspelled name the first hit is some other artist, and
+    that artist's pictures were then saved as this one's with no error anywhere. A
+    candidate now counts only if its name, or one of its aliases, matches ignoring case,
+    accents, punctuation and a leading "The". Among matches the highest-scored wins.
+    No match means no artwork from these sources: nothing is better than a wrong picture.
+    """
+    wanted = _name_keys(artist_name)
+    if not wanted:
+        return None
+    matches = []
+    for cand in candidates or []:
+        names = [cand.get('name')] + [a.get('name') for a in cand.get('aliases', []) or []]
+        if any(wanted & _name_keys(n) for n in names if n):
+            matches.append(cand)
+    if not matches:
+        return None
+    return max(matches, key=lambda c: c.get('score', 0))
+
+
+def _musicbrainz_match(artist_name):
+    """The matching MusicBrainz artist dict for `artist_name`, or None (also on error)."""
+    url = f"https://musicbrainz.org/ws/2/artist/?query={quote(artist_name)}&fmt=json&limit=5"
     try:
         resp = requests.get(url, timeout=15, headers={'User-Agent': 'vidshelf/1.0 (artwork-sync)'})
         resp.raise_for_status()
-        data = resp.json()
-        artists = data.get('artists', [])
-        if not artists:
+        return pick_musicbrainz_artist(resp.json().get('artists', []), artist_name)
+    except Exception as exc:
+        _log.debug("MusicBrainz lookup failed for '%s': %s", artist_name, exc)
+        return None
+
+
+def search_musicbrainz(artist_name):
+    """Search MusicBrainz for artist MBID, then try Cover Art Archive."""
+    # Step 1: search for artist
+    try:
+        match = _musicbrainz_match(artist_name)
+        if not match:
             return None
-        mbid = artists[0].get('id')
+        mbid = match.get('id')
         if not mbid:
             return None
         result = {
             'source': 'musicbrainz',
             'source_url': f"https://musicbrainz.org/artist/{mbid}",
-            'artist_name': artists[0].get('name', artist_name),
+            'artist_name': match.get('name', artist_name),
         }
         # Step 2: try Cover Art Archive for artist images
         caa_url = f"https://coverartarchive.org/artist/{mbid}"
@@ -205,21 +245,15 @@ def search_fanarttv(artist_name, api_key):
     """Search Fanart.tv for artist artwork. Requires a free API key."""
     if not api_key:
         return None
-    # First try MusicBrainz to get MBID
-    url = f"https://musicbrainz.org/ws/2/artist/?query={quote(artist_name)}&fmt=json&limit=1"
+    # First MusicBrainz, to get the MBID -- of the artist that really matches the name.
+    mbid = _lookup_mbid(artist_name)
+    if not mbid:
+        return None
     try:
-        resp = requests.get(url, timeout=15, headers={'User-Agent': 'vidshelf/1.0 (artwork-sync)'})
-        resp.raise_for_status()
-        data = resp.json()
-        artists = data.get('artists', [])
-        if not artists:
-            return None
-        mbid = artists[0].get('id')
-        if not mbid:
-            return None
-        # Now query Fanart.tv
-        fa_url = f"https://webservice.fanart.tv/v3/music/{mbid}?api_key={api_key}"
-        fa_resp = requests.get(fa_url, timeout=15)
+        # Now query Fanart.tv. The key is a query parameter (Fanart.tv's own error says
+        # "missing api_key"), so it is passed via params and kept out of anything stored.
+        fa_url = f"https://webservice.fanart.tv/v3/music/{mbid}"
+        fa_resp = requests.get(fa_url, params={'api_key': api_key}, timeout=15)
         if fa_resp.status_code != 200:
             return None
         fa_data = fa_resp.json()
@@ -267,15 +301,8 @@ def _lookup_mbid(artist_name):
     so the manual multi-image search below can share one lookup across
     Fanart.tv and Cover Art Archive without touching the single-image
     automatic-sync path."""
-    url = f"https://musicbrainz.org/ws/2/artist/?query={quote(artist_name)}&fmt=json&limit=1"
-    try:
-        resp = requests.get(url, timeout=15, headers={'User-Agent': 'vidshelf/1.0 (artwork-sync)'})
-        resp.raise_for_status()
-        artists = resp.json().get('artists', [])
-        return artists[0].get('id') if artists else None
-    except Exception as exc:
-        _log.debug("MBID lookup failed for '%s': %s", artist_name, exc)
-        return None
+    match = _musicbrainz_match(artist_name)
+    return match.get('id') if match else None
 
 
 def _coverartarchive_images(mbid, limit=8):
@@ -308,7 +335,8 @@ def _fanarttv_images(artist_name, api_key, mbid=None, limit_per_type=4):
     if not mbid:
         return []
     try:
-        resp = requests.get(f"https://webservice.fanart.tv/v3/music/{mbid}?api_key={api_key}", timeout=15)
+        resp = requests.get(f"https://webservice.fanart.tv/v3/music/{mbid}",
+                            params={'api_key': api_key}, timeout=15)
         if resp.status_code != 200:
             return []
         data = resp.json()
@@ -322,6 +350,27 @@ def _fanarttv_images(artist_name, api_key, mbid=None, limit_per_type=4):
     except Exception as exc:
         _log.debug("Fanart.tv multi-image lookup failed for '%s': %s", artist_name, exc)
         return []
+
+
+# Radiohead: an artist Fanart.tv has had artwork for since forever, used only to ask
+# "does Fanart.tv accept this key". 200 = yes, 401 = it says the key is invalid.
+_FANART_TEST_MBID = 'a74b1b7f-71a5-4011-9441-d0b5e4122711'
+
+
+def test_fanarttv_key(api_key):
+    """(ok, message) for whether Fanart.tv accepts `api_key`."""
+    if not api_key:
+        return False, 'No key to test'
+    try:
+        resp = requests.get(f"https://webservice.fanart.tv/v3/music/{_FANART_TEST_MBID}",
+                            params={'api_key': api_key}, timeout=15)
+    except Exception:
+        return False, 'Could not reach Fanart.tv. Check the container has internet access.'
+    if resp.status_code == 200:
+        return True, 'Fanart.tv accepted the key.'
+    if resp.status_code in (401, 403):
+        return False, 'Fanart.tv says that key is invalid.'
+    return False, f'Fanart.tv answered with an unexpected status ({resp.status_code}). Try again later.'
 
 
 _IMAGE_EXT_RE = re.compile(r'\.(jpe?g|png|gif|webp)$', re.IGNORECASE)

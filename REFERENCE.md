@@ -6534,3 +6534,32 @@ with a box keeps it until redrawn (Generate Title Cards with `force`, or delete 
 
 **Known limits:** a folder whose name cannot be the artist's real name (`Guns_N_Roses`, `White_Stripes`) gets the
 folder's spelling in the Plex title; rename the folder to change it. Files on disk are not renamed.
+
+
+---
+
+## v2.3.0 -- Fanart.tv key in Settings; MusicBrainz lookups must match the name
+
+Asked as "do new artists auto get artwork?" then "fanart.tv lookup". Findings on the live instance: new artists do get
+artwork (download route + `ArtworkWatcher` both call `sync_artist_artwork`), 38 of 39 folders had it, and Fanart.tv was
+never used because `fanarttv_api_key` was empty and there was no UI to set it.
+
+**What was wrong (the part worth remembering):** `search_fanarttv`, `_lookup_mbid` and `search_musicbrainz` each did their own
+MusicBrainz query with `limit=1` and used result [0] unchecked. MusicBrainz search is fuzzy, so for an obscure or misspelled
+artist the first hit is someone else, and that artist's Fanart.tv / Cover Art Archive pictures were saved as this one's. All three
+now go through `_musicbrainz_match` -> `pick_musicbrainz_artist`, which requires the candidate's name or an alias to match
+(`_name_keys`: case, accents, punctuation, optional leading "The"), picks the highest score among matches, and returns None
+otherwise. The Wikimedia Commons fallback inside `search_musicbrainz` is a separate name search and was NOT changed.
+
+**Key handling:** the key is a QUERY parameter (`?api_key=`); Fanart.tv's own error for no key says "missing api_key or
+client_key parameter" and a bad key gives `401 {"error":"invalid API key"}`. It is passed via `params=`, so it is no longer in the
+URL stored as `source_url`. `GET /api/config` replaces it with `artwork_sync.fanarttv_api_key_set` and `POST /api/config` restores
+the stored key when the editor round-trips the document (same pattern as `plex.token`); the marker is never persisted.
+`/api/artwork/fanart` (GET status / POST set or clear, format-checked) and `/api/artwork/fanart/test` (200 = accepted, 401/403 =
+invalid, else "unexpected") back the Settings -> Library section. The test uses Radiohead's MBID.
+
+**Not covered:** wrong artwork already on disk from an earlier bad match is not detected. An artist MusicBrainz has no record of
+(e.g. Under The Influence Of Giants) gets nothing; a key cannot help because Fanart.tv is looked up by MBID.
+
+**How to verify:** Settings -> Library -> paste a key -> Test key -> Save key; add an artist and check the log for
+`fanarttv` as the source; confirm `GET /api/config` shows `fanarttv_api_key_set` and not the key.

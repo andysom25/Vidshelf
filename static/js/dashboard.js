@@ -31,6 +31,7 @@
                     loadConfig();
                     loadPlexBasePath();
                     loadMusicVideoPath();
+                    loadFanartKey();
                     resumeConversionPollingIfRunning();
                     loadSystemHealth();
                     loadMonitorStatus();
@@ -1360,6 +1361,57 @@
         });
 
         // ---------- Music Video Path ----------
+        // ---------- Fanart.tv key ----------
+        // The key is never sent back to the browser, only whether one is saved. The Test
+        // button checks what is typed (or, if the box is empty, the saved key) with Fanart.tv.
+        async function loadFanartKey() {
+            const el = document.getElementById('fanart-key-status');
+            if (!el) return;
+            try {
+                const data = await (await fetch('/api/artwork/fanart')).json();
+                el.textContent = data.key_set ? 'A key is saved.' : 'No key set. Fanart.tv is not being used.';
+                el.style.color = data.key_set ? 'var(--ok-text)' : 'var(--text-muted)';
+                document.getElementById('fanart-key-remove').style.display = data.key_set ? '' : 'none';
+            } catch (e) { /* leave the status as it was */ }
+        }
+
+        function fanartMessage(ok, text) {
+            const out = document.getElementById('fanart-key-result');
+            out.style.color = ok ? 'var(--ok-text)' : 'var(--danger-text)';
+            out.textContent = text;
+        }
+
+        async function testFanartKey() {
+            const typed = document.getElementById('fanart-key-input').value.trim();
+            fanartMessage(true, 'Checking with Fanart.tv…');
+            try {
+                const resp = await fetchWithTimeout('/api/artwork/fanart/test', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ api_key: typed })
+                }, 30000);
+                const data = await resp.json();
+                fanartMessage(data.ok, data.message);
+            } catch (e) { fanartMessage(false, describeFetchError(e)); }
+        }
+
+        async function saveFanartKey(clear) {
+            const input = document.getElementById('fanart-key-input');
+            const key = clear ? '' : input.value.trim();
+            if (!clear && !key) { fanartMessage(false, 'Paste your Fanart.tv key first.'); return; }
+            try {
+                const resp = await fetchWithTimeout('/api/artwork/fanart', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ api_key: key })
+                }, 30000);
+                const data = await resp.json();
+                if (!data.success) { fanartMessage(false, data.error || 'Could not save the key.'); return; }
+                input.value = '';
+                fanartMessage(true, clear ? 'Key removed.' : 'Key saved. New artists will now also be looked up on Fanart.tv.');
+                showToast(clear ? 'Fanart.tv key removed' : 'Fanart.tv key saved', 'success');
+                loadFanartKey();
+            } catch (e) { fanartMessage(false, describeFetchError(e)); }
+        }
+
         async function loadMusicVideoPath() {
             const display = document.getElementById('music-video-path-display');
             const input = document.getElementById('settings-music-video-path');

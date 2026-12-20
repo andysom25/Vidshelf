@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import threading
 import concurrent.futures
@@ -36,7 +37,7 @@ from artwork_sync import (
     has_artwork, _clean_video_title,
     plex_generate_title_cards_for_all,
     plex_find_duplicate_collections, plex_dedupe_collections,
-    plex_plan_title_fixes, plex_apply_title_fixes,
+    plex_plan_title_fixes, plex_apply_title_fixes, test_fanarttv_key,
     check_title_card_dependencies,
 )
 # Import the new swap helper
@@ -838,6 +839,12 @@ def api_config():
             plex = dict(config['plex'])
             plex['token_set'] = bool(plex.pop('token', None))
             config['plex'] = plex
+        # Same for the Fanart.tv key: nothing in the UI needs its value, and the raw
+        # editor would otherwise hand it to any script running in the admin session.
+        if isinstance(config.get('artwork_sync'), dict):
+            artwork = dict(config['artwork_sync'])
+            artwork['fanarttv_api_key_set'] = bool(artwork.pop('fanarttv_api_key', None))
+            config['artwork_sync'] = artwork
         return jsonify(config)
     elif request.method == 'POST':
         # This endpoint replaces the whole document, and the Settings page's
@@ -892,6 +899,13 @@ def api_config():
                 current_token = (current.get('plex') or {}).get('token')
                 if current_token:
                     incoming_plex.setdefault('token', current_token)
+            # Same for artwork_sync.fanarttv_api_key (hidden from the GET above).
+            incoming_artwork = merged.get('artwork_sync')
+            if isinstance(incoming_artwork, dict):
+                incoming_artwork.pop('fanarttv_api_key_set', None)
+                current_key = (current.get('artwork_sync') or {}).get('fanarttv_api_key')
+                if current_key:
+                    incoming_artwork.setdefault('fanarttv_api_key', current_key)
             return merged
 
         _update_config(_merge)
@@ -2532,6 +2546,42 @@ def api_plex_title_cards_generate():
         'total_healed': sum(r.get('healed', 0) for r in results),
         'errors': [e for r in results for e in r.get('errors', [])],
     })
+
+
+_FANART_KEY_RE = re.compile(r'[A-Za-z0-9]{16,64}')
+
+
+@app.route('/api/artwork/fanart', methods=['GET', 'POST'])
+@require_auth
+def api_artwork_fanart():
+    """Whether a Fanart.tv key is set, and set or clear it. The key itself is never
+    returned. POST {"api_key": "..."}; an empty value clears it."""
+    if request.method == 'GET':
+        return jsonify({'key_set': bool(load_config().get('artwork_sync', {}).get('fanarttv_api_key'))})
+    data = request.get_json(silent=True) or {}
+    key = str(data.get('api_key', '')).strip()
+    if key and not _FANART_KEY_RE.fullmatch(key):
+        return jsonify({'success': False, 'error': 'That does not look like a Fanart.tv key '
+                                                   '(letters and digits only, no spaces).'}), 400
+
+    def _set(cfg):
+        cfg.setdefault('artwork_sync', {})['fanarttv_api_key'] = key
+        return cfg
+    _update_config(_set)
+    return jsonify({'success': True, 'key_set': bool(key)})
+
+
+@app.route('/api/artwork/fanart/test', methods=['POST'])
+@require_auth
+def api_artwork_fanart_test():
+    """Ask Fanart.tv whether a key works. Tests the key in the body if given, otherwise
+    the saved one, so it can be checked before it is saved."""
+    data = request.get_json(silent=True) or {}
+    key = str(data.get('api_key', '')).strip() or load_config().get('artwork_sync', {}).get('fanarttv_api_key', '')
+    if not key:
+        return jsonify({'ok': False, 'message': 'No key entered or saved yet.'})
+    ok, message = test_fanarttv_key(key)
+    return jsonify({'ok': ok, 'message': message})
 
 
 @app.route('/api/plex/titles/plan')

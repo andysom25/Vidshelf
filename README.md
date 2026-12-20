@@ -83,7 +83,7 @@ The Artists page mirrors what shows up in Plex: each tracked artist here becomes
 - A batch conversion tool (Settings page) can fix an existing library that was downloaded before this feature existed.
 
 ### Plex Integration (optional, connect via OAuth)
-- **Automatic artist artwork** — pulls artist images from TheAudioDB, Fanart.tv, MusicBrainz, and Wikipedia/Wikimedia Commons for any newly-detected artist folder
+- **Automatic artist artwork** — pulls artist images from TheAudioDB, Fanart.tv, MusicBrainz, and Wikipedia/Wikimedia Commons for any newly-detected artist folder, and also right after a music-video download. Fanart.tv is used once you add a free key in **Settings → Library → Artist Artwork: Fanart.tv** (it has a Test button). MusicBrainz and Fanart.tv results are only used when the artist's name actually matches, so an obscure name gets no artwork rather than another artist's
 - **Automatic smart collections** — one Plex collection per artist, backed by a saved search filter so newly-downloaded videos are picked up automatically, no manual "update collection" step
 - **Automatic title cleanup** — strips the trailing YouTube ID and "(Official Video)"-style boilerplate from Plex's displayed titles, and normalizes artist-name casing/separators (handles inconsistent capitalization, en/em-dashes, and stylized quote characters some artists use in their own uploads) so collection filters reliably match
 - **Fix Titles** (Settings → Plex) — finds videos whose Plex title does not start with their artist (`Metallica： Sad But True`, `Nirvana in Bloom PbgKEjNBHqM`, `Sirens - Pearl Jam`), which leaves them out of the artist's collection and means they never get a title card. Shows the proposed `Artist - Song` title for each, lets you untick any, and changes only the ones you approve
@@ -569,6 +569,8 @@ Three things worth knowing:
 | `/api/plex/titles/plan` | GET | Dry run: videos whose title does not start with their artist, and the title each would get. Changes nothing |
 | `/api/plex/titles/apply` | POST | `{"confirm": "APPLY", "items": [{"rating_key", "current", "proposed"}]}` — changes the approved titles; an item that changed since the preview is skipped |
 | `/api/artwork/sync` / `/status` | POST/GET | Sync/check artist artwork |
+| `/api/artwork/fanart` | GET/POST | `{"api_key"}` — whether a Fanart.tv key is set, and set (or, with an empty value, clear) it. The key is never returned |
+| `/api/artwork/fanart/test` | POST | `{"api_key"?}` — asks Fanart.tv whether a key works; tests the saved key when none is given |
 | `/api/artwork/search` / `/swap` | GET/POST | Search and swap artist artwork. The former `_noauth` paths remain as aliases and now also require a session (v1.7.0); prefer these names |
 
 </details>
@@ -864,6 +866,7 @@ python tests/test_download_state.py# interrupted downloads, history pruning, cop
 python tests/test_library.py       # library scan, caching, chart series
 python tests/test_artist_merge.py  # which artists count as the same, and that a merge never overwrites
 python tests/test_title_fixes.py   # title-fix planning, and redrawing title cards Plex has lost
+python tests/test_artwork_lookup.py # MusicBrainz name matching, Fanart.tv key handling
 python tests/test_invariants.py    # source-level rules for bugs CI can't reproduce
 node tests/test_artists_filter.js   # Artists page search/filter/sort logic
 
