@@ -422,6 +422,33 @@
                 </div>
             </div>
 
+            <!-- Artwork sources -->
+            <div class="section" data-settings-group="library">
+                <div class="section-header">
+                    <h3><svg class="i"><use href="#i-image"/></svg> Artist Artwork: Fanart.tv</h3>
+                </div>
+                <p class="text-muted mb-12">
+                    New artists get artwork automatically from TheAudioDB, MusicBrainz and Wikipedia.
+                    Adding a free Fanart.tv key gives Vidshelf a better source to try, and more choices
+                    on the Swap Artwork page. Get a key by signing up at fanart.tv. An artist is only
+                    matched when its name actually matches, so an obscure name gets no artwork rather
+                    than somebody else's.
+                </p>
+                <div style="max-width:500px;">
+                    <div class="form-group">
+                        <label for="fanart-key-input">Fanart.tv API key</label>
+                        <input type="password" id="fanart-key-input" placeholder="Paste your key" autocomplete="off" style="font-family:Consolas,monospace;">
+                        <div class="help-text"><span id="fanart-key-status"></span> The key is stored on the server and never shown again.</div>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button class="btn btn-secondary" onclick="testFanartKey()"><svg class="i"><use href="#i-check-circle"/></svg> Test key</button>
+                        <button class="btn btn-primary" onclick="saveFanartKey(false)"><svg class="i"><use href="#i-save"/></svg> Save key</button>
+                        <button class="btn btn-secondary" id="fanart-key-remove" style="display:none;" onclick="saveFanartKey(true)"><svg class="i"><use href="#i-x"/></svg> Remove key</button>
+                    </div>
+                    <div id="fanart-key-result" class="help-text" style="margin-top:10px;" role="status"></div>
+                </div>
+            </div>
+
             <!-- Plex Configuration -->
             <div class="section" id="plex-settings-section" data-settings-group="plex">
                 <div class="section-header">

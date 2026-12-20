@@ -39,6 +39,7 @@ jobs:
           python tests/test_duplicates.py
           python tests/test_artist_merge.py
           python tests/test_title_fixes.py
+          python tests/test_artwork_lookup.py
           python tests/test_theme.py
           python tests/test_notify.py
           python tests/test_media.py

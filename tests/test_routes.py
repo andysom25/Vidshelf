@@ -728,6 +728,8 @@ EXPECTED_ROUTES = {
     ('/api/overview/status', 'GET'),
     ('/api/duplicates/plan', 'GET'),
     ('/api/artists/merge/apply', 'POST'),
+    ('/api/artwork/fanart', 'GET,POST'),
+    ('/api/artwork/fanart/test', 'POST'),
     ('/api/artists/merge/plan', 'GET'),
     ('/dashboard', 'GET'),
     ('/favicon.ico', 'GET'),
@@ -1210,6 +1212,39 @@ def test_title_fix_routes_need_plex_an_explicit_confirm_and_a_selection():
         assert seen['items'] == [item]
     finally:
         app_module.plex_apply_title_fixes, app_module.plex_generate_title_cards_for_all = original_apply, original_cards
+
+
+def test_fanart_key_is_validated_saved_cleared_and_never_returned_to_the_browser():
+    client = _client(authenticated=True)
+    key = 'abcdef0123456789abcdef0123456789'
+    assert client.post('/api/artwork/fanart', json={'api_key': 'has spaces!'}).status_code == 400
+    assert client.post('/api/artwork/fanart', json={'api_key': 'short'}).status_code == 400
+
+    saved = client.post('/api/artwork/fanart', json={'api_key': key}).get_json()
+    assert saved['success'] and saved['key_set']
+    assert client.get('/api/artwork/fanart').get_json() == {'key_set': True}
+
+    # The raw config editor must not receive it, and must not lose it on a round trip.
+    got = client.get('/api/config').get_json()
+    assert 'fanarttv_api_key' not in got['artwork_sync'] and got['artwork_sync']['fanarttv_api_key_set'] is True
+    assert key not in client.get('/api/config').get_data(as_text=True)
+    assert client.post('/api/config', json=got).status_code == 200
+    assert client.get('/api/artwork/fanart').get_json() == {'key_set': True}, 'a round trip dropped the key'
+    assert 'fanarttv_api_key_set' not in app_module.load_config()['artwork_sync'], 'the marker was persisted'
+
+    original = app_module.test_fanarttv_key
+    seen = []
+    app_module.test_fanarttv_key = lambda k: seen.append(k) or (True, 'Fanart.tv accepted the key.')
+    try:
+        assert client.post('/api/artwork/fanart/test', json={}).get_json()['ok'] is True      # tests the saved key
+        client.post('/api/artwork/fanart/test', json={'api_key': 'typedkey' + '2' * 20})        # tests what is typed
+        assert seen == [key, 'typedkey' + '2' * 20]
+    finally:
+        app_module.test_fanarttv_key = original
+
+    assert client.post('/api/artwork/fanart', json={'api_key': ''}).get_json()['key_set'] is False
+    assert client.get('/api/artwork/fanart').get_json() == {'key_set': False}
+    assert client.post('/api/artwork/fanart/test', json={}).get_json()['ok'] is False       # nothing to test
 
 
 def test_overview_status_is_cheap_and_shaped_for_the_overview_page():
