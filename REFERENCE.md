@@ -6597,7 +6597,7 @@ caching, spacing and the hourly retry.
 
 ---
 
-## v2.3.2 -- four artwork bugs found by following one bare artist
+## v2.4.0 -- four artwork bugs found by following one bare artist
 
 Reported as "still none, and a Fanart.tv URL does not work on the Swap page" for Under The Influence Of Giants.
 
