@@ -83,7 +83,7 @@ The Artists page mirrors what shows up in Plex: each tracked artist here becomes
 - A batch conversion tool (Settings page) can fix an existing library that was downloaded before this feature existed.
 
 ### Plex Integration (optional, connect via OAuth)
-- **Automatic artist artwork** — pulls artist images from TheAudioDB, Fanart.tv, MusicBrainz, and Wikipedia/Wikimedia Commons for any newly-detected artist folder, and also right after a music-video download. Fanart.tv is used once you add a free key in **Settings → Library → Artist Artwork: Fanart.tv** (it has a Test button). MusicBrainz and Fanart.tv results are only used when the artist's name actually matches, so an obscure name gets no artwork rather than another artist's. MusicBrainz is queried politely (about one request a second, retried when it says it is busy), and an artist that still has no artwork is looked up again about once an hour
+- **Automatic artist artwork** — pulls artist images from TheAudioDB, Fanart.tv, MusicBrainz, and Wikipedia/Wikimedia Commons for any newly-detected artist folder, and also right after a music-video download. Fanart.tv is used once you add a free key in **Settings → Library → Artist Artwork: Fanart.tv** (it has a Test button). MusicBrainz and Fanart.tv results are only used when the artist's name actually matches, so an obscure name gets no artwork rather than another artist's. When Fanart.tv has no photo, logo or banner for an artist, an album cover is used rather than nothing. A Fanart.tv image URL copied from the website also works in Swap Artwork. MusicBrainz is queried politely (about one request a second, retried when it says it is busy), and an artist that still has no artwork is looked up again about once an hour
 - **Automatic smart collections** — one Plex collection per artist, backed by a saved search filter so newly-downloaded videos are picked up automatically, no manual "update collection" step
 - **Automatic title cleanup** — strips the trailing YouTube ID and "(Official Video)"-style boilerplate from Plex's displayed titles, and normalizes artist-name casing/separators (handles inconsistent capitalization, en/em-dashes, and stylized quote characters some artists use in their own uploads) so collection filters reliably match
 - **Fix Titles** (Settings → Plex) — finds videos whose Plex title does not start with their artist (`Metallica： Sad But True`, `Nirvana in Bloom PbgKEjNBHqM`, `Sirens - Pearl Jam`), which leaves them out of the artist's collection and means they never get a title card. Shows the proposed `Artist - Song` title for each, lets you untick any, and changes only the ones you approve
@@ -489,7 +489,7 @@ finds these and combines them.
 ### Connecting Plex (optional)
 1. Go to **Settings** → Plex Integration → **Connect to Plex**
 2. Authorize in the Plex tab that opens, then select your server and confirm the discovered music-video library
-3. From then on, artwork, collections, title cleanup, and title-card posters stay in sync automatically as you download — the Settings page also has manual "Sync Collections", "Clean Up Titles", "Generate Title Cards", and "Remove Duplicate Collections" actions if you want to trigger something immediately
+3. From then on, artwork, collections, title cleanup, and title-card posters stay in sync automatically as you download. If some videos are missing from their artist's collection or never get a title card, run **Fix Titles** (Settings → Plex): it previews the title each would get and changes only what you approve. For better artist artwork, add a free Fanart.tv key in **Settings → Library**. The Settings page also has manual "Sync Collections", "Clean Up Titles", "Generate Title Cards", and "Remove Duplicate Collections" actions if you want to trigger something immediately
 
 ### Automatic downloads, notifications and cleanup
 1. Set a channel's mode to **New Only** (or **All Videos**) on the Channels page
@@ -827,6 +827,15 @@ pattern means YouTube's enforcement has moved again and yt-dlp needs an
 update. See `REFERENCE.md`'s 2026-08-19 entries for the full diagnostic
 trail if you're digging into this yourself.
 
+### An artist has no artwork, or some videos have no title card
+
+New artists look up artwork automatically (TheAudioDB, Fanart.tv if you added a key, MusicBrainz, Wikipedia), and an artist that still has none is retried about once an hour. Things worth checking:
+
+- **Artwork never arrives.** The artist may simply not be on those sources, or their name may not match (the lookup only accepts an exact name or alias, so a misspelled folder gets nothing rather than the wrong artist). Set one yourself on the **Swap Artwork** page; a Fanart.tv image link copied from the website works there. MusicBrainz also answers "busy" now and then; Vidshelf waits and retries rather than giving up.
+- **Videos are missing from the artist's collection and have no title card.** Both match on the Plex title starting with `Artist - `. Run **Settings → Plex → Fix Titles** to see which videos do not, and what each would be renamed to.
+- **A title card that was there has gone.** Plex can drop a poster (for example after files move). **Generate Title Cards** checks every recorded card against Plex and redraws the missing ones, and the automatic pass checks a rotating slice.
+- **The log says "No artwork sources found".** That was sometimes MusicBrainz throttling rather than a true absence (fixed in v2.3.1, and retried hourly). If it persists, the artist is not on the sources.
+
 ### A feature disappears after working (watchtower)
 
 If you run [watchtower](https://containrrr.dev/watchtower/) and build Vidshelf
@@ -844,7 +853,7 @@ be pulled over it.
   a single-admin app on a trusted network — but it terminates plain HTTP with no
   TLS, so put it behind a reverse proxy if you expose it beyond your LAN
 - Music Video search relies on YouTube search (no dedicated data API)
-- Plex collections match on an "Artist - Song" title. Music videos are named that way at download time (v1.8.0+), so this mostly affects **channel** downloads, which keep the uploader's own title — and files downloaded before v1.8.0, for which the Settings → "Clean Up Titles" tool is the fix
+- Plex collections match on an "Artist - Song" title. Music videos are named that way at download time (v1.8.0+), so this mostly affects **channel** downloads, which keep the uploader's own title — and files downloaded before v1.8.0. Settings → Plex → **Fix Titles** finds any video whose Plex title does not start with its folder's artist and previews the fix; "Clean Up Titles" tidies casing and boilerplate
 - This is a personal project — it has tagged releases, CI and published
   images, but no support commitment behind it
 
@@ -864,6 +873,8 @@ python tests/test_downloads.py     # format selector, cancellation
 python tests/test_titles.py        # download-time "Artist - Song" naming
 python tests/test_download_state.py# interrupted downloads, history pruning, copystat
 python tests/test_library.py       # library scan, caching, chart series
+python tests/test_duplicates.py    # duplicate-video cleanup: never deletes the last copy
+python tests/test_theme.py         # no hard-coded colours or emoji, light and dark token sets match
 python tests/test_artist_merge.py  # which artists count as the same, and that a merge never overwrites
 python tests/test_title_fixes.py   # title-fix planning, and redrawing title cards Plex has lost
 python tests/test_artwork_lookup.py # MusicBrainz name matching, Fanart.tv key handling
@@ -887,6 +898,8 @@ They're plain assertions on purpose, so they run identically here and in CI
 with no dev dependencies to install.
 
 **Branching** — `dev` is where work happens; `main` is releases only.
+
+**Who can merge** — anyone can open a pull request from a fork, but only collaborators with write access can merge, and today that is the maintainer alone. `main` requires a pull request, a green **Tests** check and resolved conversations; force-pushes and deletions are blocked, and the rules apply to admins too.
 
 **Releasing** — bump `VERSION` on `dev` and merge to `main`. CI does the rest:
 it tags the release, builds and pushes multi-arch images to

@@ -15,6 +15,18 @@ See [SECURITY.md](SECURITY.md).
   release, and it's protected — no direct pushes, no force-pushes, and CI must
   be green.
 
+## Who can open and merge PRs
+
+- **Opening:** anyone. The repository is public and forking is allowed, so you can
+  open a PR from a fork against `dev`.
+- **Merging:** only collaborators with write access, which today is the
+  maintainer alone. A merge to `main` needs a pull request, a passing **Tests**
+  check and resolved review conversations; no approving review is required, and
+  the rules are enforced for admins too. Force-pushes and branch deletion are
+  blocked on `main`.
+- A merge to `main` that changes `VERSION` publishes a release, so treat it as
+  one: the release notes (`release-notes/vX.Y.Z.md`) must be part of the PR.
+
 ## Releasing
 
 Don't tag by hand. Bump `VERSION` on `dev` and merge to `main`; CI does the
@@ -54,8 +66,18 @@ python tests/test_downloads.py     # format selector, cancellation
 python tests/test_titles.py        # download-time "Artist - Song" naming
 python tests/test_download_state.py# interrupted downloads, history pruning, copystat
 python tests/test_library.py       # library scan, caching, chart series
+python tests/test_duplicates.py    # duplicate-video cleanup: never deletes the last copy
+python tests/test_artist_merge.py  # which artists count as one, and that a merge never overwrites
+python tests/test_title_fixes.py   # title-fix planning, and redrawing title cards Plex has lost
+python tests/test_artwork_lookup.py# MusicBrainz matching and rate limiting, Fanart.tv key and downloads
+python tests/test_theme.py         # no hard-coded colours or emoji, light and dark tokens match
 python tests/test_invariants.py    # source-level rules for bugs CI can't reproduce
 node tests/test_artists_filter.js   # Artists page search/filter/sort logic
+
+# Optional, like test_browser.py: drives routing, settings groups, the theme switch and
+# the phone tab bar in a real browser. Skips unless VIDSHELF_URL, VIDSHELF_PASSWORD and
+# playwright-core are available.
+VIDSHELF_URL=http://127.0.0.1:5000 VIDSHELF_PASSWORD=... node tests/test_ui_shell.js
 
 # Optional, and skipped (exit 0) unless a live instance is configured and
 # Playwright is installed. Catches the bugs only a rendered page shows.

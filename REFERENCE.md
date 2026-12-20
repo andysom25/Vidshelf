@@ -6593,3 +6593,30 @@ window and then everything looks broken. Space manual probes out, and treat a 50
 **How to verify:** a sync for a new artist should log one lookup, not two; an artist whose lookup hit a 503 logs a WARNING "did not
 succeed ... not treating it as 'no such artist'" and is retried within the hour; `tests/test_artwork_lookup.py` covers retry,
 caching, spacing and the hourly retry.
+
+
+---
+
+## v2.4.0 -- four artwork bugs found by following one bare artist
+
+Reported as "still none, and a Fanart.tv URL does not work on the Swap page" for Under The Influence Of Giants.
+
+1. **My v2.3.0 matcher counted an alias as good as a name** (`pick_musicbrainz_artist`). MusicBrainz returned "Home Town Hero"
+   (alias of that name, score 100) and "Under the influence of Giants" (the real entry, score 86); the higher score won and
+   Fanart.tv has nothing for Home Town Hero. Now an entry whose NAME matches beats any alias-only match.
+2. **Fanart.tv's only image for that artist is an album cover** (`albums.<id>.albumcover`). `search_fanarttv` read only
+   `artistthumb/artistbackground/musiclogo/musicbanner`. An album cover is now the last resort for `folder`/`poster`, and
+   `_fanarttv_images` (the Swap search) appends one per album after the artist images. The URL the user pasted was exactly that cover.
+3. **`images.fanart.tv` (the website's host) answers a server with 403 from Cloudflare; `assets.fanart.tv` (the API's host)
+   serves the same file.** `normalize_image_url` rewrites the host inside `download_image`, so every caller benefits. Confirmed:
+   pasted URL -> 403; rewritten -> 200 image/jpeg 701 KB.
+4. **The Wikimedia fallback in `search_musicbrainz` took the first free-text hit**, which was a scanned book PDF, and
+   `download_image` had no content check. The fallback now uses `intitle:"<artist>"` and `pick_commons_image` (image extension AND
+   file name contains the artist's name). `download_image` refuses anything whose first bytes are not JPEG/PNG/GIF/WebP, so a PDF or
+   a Cloudflare error page can never be saved as `folder.jpg` (which would count as "has artwork" and end all retries).
+
+**Lesson:** a lookup that "found nothing" can hide a wrong choice upstream rather than an absence. When one artist fails, trace each
+step with real data (MusicBrainz candidates, then the Fanart.tv record per MBID) instead of assuming the source is empty.
+
+**How to verify:** for a bare artist, `search_fanarttv(name, key)` returns an `assets.fanart.tv` URL; pasting an
+`images.fanart.tv` link into Swap Artwork succeeds; `tests/test_artwork_lookup.py` covers all four.
