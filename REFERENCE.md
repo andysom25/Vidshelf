@@ -6563,3 +6563,33 @@ invalid, else "unexpected") back the Settings -> Library section. The test uses 
 
 **How to verify:** Settings -> Library -> paste a key -> Test key -> Save key; add an artist and check the log for
 `fanarttv` as the source; confirm `GET /api/config` shows `fanarttv_api_key_set` and not the key.
+
+
+---
+
+## v2.3.1 -- MusicBrainz rate limiting made artwork lookups fail silently
+
+Found right after turning Fanart.tv on: the key tested valid and Nirvana came back with Fanart.tv images, but Weezer, a band
+MusicBrainz certainly has, returned nothing.
+
+**Cause:** MusicBrainz allows ~1 request/second and answers a faster caller with `503 {"error": "The MusicBrainz web server is
+currently busy"}` (with `Retry-After`). One artwork sync made 2-3 MusicBrainz calls in a row (`search_fanarttv` -> `_lookup_mbid`, then
+`search_musicbrainz`), and `_musicbrainz_match` treated any failure as "no such artist". Reproduced: first request 200, next ones 503.
+It also means every earlier "No artwork sources found" may have been throttling rather than absence.
+
+**A correction worth keeping:** during v2.3.0 work I read an empty MusicBrainz probe as "MusicBrainz has no record of Under The
+Influence Of Giants". The probe had been throttled. It IS on MusicBrainz. Do not treat an empty MusicBrainz answer as absence unless
+the HTTP status was 200.
+
+**Fix:** every MusicBrainz API call goes through `_musicbrainz_get` (lock, `_MB_MIN_INTERVAL` 1.1s spacing, up to `_MB_TRIES` tries on
+429/503 honouring `Retry-After`, a User-Agent with the project URL). `_musicbrainz_match` caches real answers only (24h if found, 1h if
+genuinely absent; a non-200 or unreadable answer is logged and NOT cached). `ArtworkWatcher._retry_missing_artwork` re-runs
+`sync_artist_artwork` for folders that still lack artwork, at most `RETRY_PER_POLL` (2) per poll and once per `RETRY_INTERVAL` (1h) per
+folder, and refreshes the Plex collection poster when that finds one.
+
+**Easy to repeat by accident:** probing MusicBrainz in quick succession (several scripts a minute) puts your own IP into its throttle
+window and then everything looks broken. Space manual probes out, and treat a 503 as "try later", not as data.
+
+**How to verify:** a sync for a new artist should log one lookup, not two; an artist whose lookup hit a 503 logs a WARNING "did not
+succeed ... not treating it as 'no such artist'" and is retried within the hour; `tests/test_artwork_lookup.py` covers retry,
+caching, spacing and the hourly retry.

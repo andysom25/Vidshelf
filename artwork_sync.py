@@ -13,6 +13,7 @@ import json
 import logging
 import re
 import threading
+import time
 import socket
 import ipaddress
 import uuid
@@ -144,16 +145,74 @@ def pick_musicbrainz_artist(candidates, artist_name):
     return max(matches, key=lambda c: c.get('score', 0))
 
 
+# MusicBrainz allows about ONE request per second and answers a faster caller with
+# 503 "server is busy". The artwork code made several lookups back to back (Fanart.tv's
+# MBID lookup and the MusicBrainz source in the same sync) and treated that 503 as "no
+# such artist", so a real artist could silently get no artwork. Everything that calls
+# the MusicBrainz API now goes through _musicbrainz_get: one request at a time, spaced
+# apart, retried on 503/429 (honouring Retry-After), and identified with a contact URL as
+# their rules ask. Answers are cached so a sync asks once, and a throttled or failed
+# answer is never cached as "not found".
+_MB_USER_AGENT = 'Vidshelf ( https://github.com/andysom25/Vidshelf )'
+_MB_MIN_INTERVAL = 1.1          # seconds between requests
+_MB_TRIES = 4
+_MB_LOCK = threading.Lock()
+_MB_LAST = [0.0]
+_MB_CACHE = {}                  # lowercased artist name -> (stored_at, match or None)
+_MB_CACHE_TTL_FOUND = 24 * 3600
+_MB_CACHE_TTL_MISSING = 3600    # a genuine "no such artist" is rechecked sooner
+
+
+def _musicbrainz_get(url):
+    """GET a MusicBrainz API URL politely. Returns the final response (which may still be
+    a 503 if they stay busy), or None if the request itself failed."""
+    resp = None
+    for attempt in range(_MB_TRIES):
+        with _MB_LOCK:
+            wait = _MB_MIN_INTERVAL - (time.monotonic() - _MB_LAST[0])
+            if wait > 0:
+                time.sleep(wait)
+            try:
+                resp = requests.get(url, timeout=15, headers={'User-Agent': _MB_USER_AGENT})
+            except Exception as exc:
+                _log.debug("MusicBrainz request failed: %s", exc)
+                resp = None
+            finally:
+                _MB_LAST[0] = time.monotonic()
+        if resp is not None and resp.status_code not in (429, 503):
+            return resp
+        try:
+            retry_after = float((resp.headers.get('Retry-After') if resp is not None else None) or 1)
+        except ValueError:
+            retry_after = 1.0
+        if attempt < _MB_TRIES - 1:
+            time.sleep(min(max(retry_after, 1.0), 5.0) + attempt)
+    return resp
+
+
 def _musicbrainz_match(artist_name):
     """The matching MusicBrainz artist dict for `artist_name`, or None (also on error)."""
+    key = (artist_name or '').strip().lower()
+    cached = _MB_CACHE.get(key)
+    if cached:
+        ttl = _MB_CACHE_TTL_FOUND if cached[1] else _MB_CACHE_TTL_MISSING
+        if time.time() - cached[0] < ttl:
+            return cached[1]
     url = f"https://musicbrainz.org/ws/2/artist/?query={quote(artist_name)}&fmt=json&limit=5"
-    try:
-        resp = requests.get(url, timeout=15, headers={'User-Agent': 'vidshelf/1.0 (artwork-sync)'})
-        resp.raise_for_status()
-        return pick_musicbrainz_artist(resp.json().get('artists', []), artist_name)
-    except Exception as exc:
-        _log.debug("MusicBrainz lookup failed for '%s': %s", artist_name, exc)
+    resp = _musicbrainz_get(url)
+    if resp is None or resp.status_code != 200:
+        _log.warning("MusicBrainz lookup for '%s' did not succeed (%s); not treating it as 'no such artist'",
+                     artist_name, 'no response' if resp is None else f'HTTP {resp.status_code}')
         return None
+    try:
+        match = pick_musicbrainz_artist(resp.json().get('artists', []), artist_name)
+    except Exception as exc:
+        _log.debug("MusicBrainz response for '%s' was unreadable: %s", artist_name, exc)
+        return None
+    if len(_MB_CACHE) > 500:
+        _MB_CACHE.clear()
+    _MB_CACHE[key] = (time.time(), match)
+    return match
 
 
 def search_musicbrainz(artist_name):
@@ -175,7 +234,7 @@ def search_musicbrainz(artist_name):
         caa_url = f"https://coverartarchive.org/artist/{mbid}"
         try:
             caa_resp = requests.get(caa_url, timeout=15,
-                                    headers={'User-Agent': 'vidshelf/1.0 (artwork-sync)'})
+                                    headers={'User-Agent': _MB_USER_AGENT})
             if caa_resp.status_code == 200:
                 caa_data = caa_resp.json()
                 images = caa_data.get('images', [])
@@ -311,7 +370,7 @@ def _coverartarchive_images(mbid, limit=8):
         return []
     try:
         resp = requests.get(f"https://coverartarchive.org/artist/{mbid}", timeout=15,
-                            headers={'User-Agent': 'vidshelf/1.0 (artwork-sync)'})
+                            headers={'User-Agent': _MB_USER_AGENT})
         if resp.status_code != 200:
             return []
         urls = []
@@ -719,6 +778,7 @@ class ArtworkWatcher:
         self._load_config = load_config  # callable returning the full app config, read fresh each poll
         self.interval = interval
         self._known_folders = set()
+        self._retry_after = {}   # folder -> earliest time to look for its missing artwork again
         self._stop_event = threading.Event()
         self._thread = None
 
@@ -739,6 +799,37 @@ class ArtworkWatcher:
                 if os.path.isdir(os.path.join(self.root_path, entry))
                 and not entry.startswith('.')}
 
+    # An artist whose artwork lookup came back empty is tried again later, because the
+    # empty answer is not always the true one: MusicBrainz answers 503 when it is busy,
+    # a source can be down, and the artist may simply have been added to a database since.
+    # Without this a folder that failed once stayed bare until that artist was downloaded
+    # again. Few per poll and hourly per folder, so a genuinely obscure artist costs one
+    # failed lookup an hour rather than hammering the sources.
+    RETRY_INTERVAL = 3600
+    RETRY_PER_POLL = 2
+
+    def _retry_missing_artwork(self, config):
+        artwork_cfg = config.get('artwork_sync', {})
+        now = time.time()
+        tried = 0
+        for folder in sorted(self._get_current_folders()):
+            path = os.path.join(self.root_path, folder)
+            if has_artwork(path):
+                self._retry_after.pop(folder, None)
+                continue
+            if tried >= self.RETRY_PER_POLL or now < self._retry_after.get(folder, 0):
+                continue
+            self._retry_after[folder] = now + self.RETRY_INTERVAL
+            tried += 1
+            _log.info("Retrying missing artwork for '%s'", folder)
+            try:
+                result = sync_artist_artwork(path, artwork_cfg)
+                if result.get('success') and not result.get('skipped') \
+                        and artwork_cfg.get('plex_collection_sync_on_artwork', False):
+                    plex_sync_artist_collection(config, folder_to_artist(folder), path)
+            except Exception as exc:
+                _log.error("Retrying artwork for '%s' failed: %s", folder, exc)
+
     def _run(self):
         while not self._stop_event.is_set():
             try:
@@ -751,6 +842,7 @@ class ArtworkWatcher:
                     for folder in sorted(new_folders):
                         folder_path = os.path.join(self.root_path, folder)
                         if os.path.isdir(folder_path):
+                            self._retry_after[folder] = time.time() + self.RETRY_INTERVAL
                             _log.info("Syncing artwork for new folder: %s", folder)
                             try:
                                 sync_artist_artwork(folder_path, artwork_cfg)
@@ -778,6 +870,7 @@ class ArtworkWatcher:
                     except Exception as exc:
                         _log.error("Plex title-card generation failed: %s", exc)
 
+                self._retry_missing_artwork(config)
                 self._known_folders = current
             except Exception as exc:
                 _log.error("ArtworkWatcher error: %s", exc)
