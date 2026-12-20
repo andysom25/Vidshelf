@@ -217,6 +217,104 @@ def test_requests_are_spaced_and_identify_the_app_with_a_contact_url():
     assert 'github.com/andysom25/Vidshelf' in seen[0]
 
 
+# -- v2.3.2: an artist with one obscure Fanart.tv image, found on a live library ---------
+# "Under The Influence Of Giants": MusicBrainz listed "Home Town Hero" (alias of that name,
+# score 100) above the entry actually called that (score 86); the alias won and its Fanart.tv
+# record is empty. The real entry's only Fanart.tv image is an album cover, which was ignored.
+# A Wikimedia text search then offered a scanned book (a PDF), and a pasted images.fanart.tv
+# URL was refused with 403.
+
+def test_an_entry_named_the_artist_beats_one_that_only_lists_it_as_an_alias():
+    pick = artwork_sync.pick_musicbrainz_artist
+    alias_only = _cand('Home Town Hero', score=100, aliases=['Under the Influence of Giants'], mbid='alias')
+    exact = _cand('Under the Influence of Giants', score=86, mbid='exact')
+    assert pick([alias_only, exact], 'Under The Influence Of Giants')['id'] == 'exact'
+    # With no exact entry the alias still counts, as before.
+    assert pick([alias_only], 'Under The Influence Of Giants')['id'] == 'alias'
+
+
+def test_an_album_cover_is_the_last_resort_for_an_artist_with_nothing_else():
+    cover = 'https://assets.fanart.tv/fanart/x-63fa31ca9c462.jpg'
+
+    def fake(url, **kw):
+        if 'musicbrainz' in url:
+            return _Resp(200, {'artists': [_cand('Under the Influence of Giants', mbid='exact')]})
+        return _Resp(200, {'name': 'x', 'albums': {'a1': {'albumcover': [{'url': cover}], 'albumcover_count': 1}}})
+
+    got = _with_get(fake, lambda: artwork_sync.search_fanarttv('Under The Influence Of Giants', 'k' * 32))
+    assert got and got['folder'] == cover and got['poster'] == cover
+    assert cover in _with_get(fake, lambda: artwork_sync._fanarttv_images('Under The Influence Of Giants', 'k' * 32))
+
+
+def test_a_real_artist_image_still_beats_an_album_cover():
+    def fake(url, **kw):
+        if 'musicbrainz' in url:
+            return _Resp(200, {'artists': [_cand('Weezer', mbid='m')]})
+        return _Resp(200, {'artistthumb': [{'url': 'http://t/thumb.jpg'}],
+                           'albums': {'a': {'albumcover': [{'url': 'http://t/cover.jpg'}]}}})
+
+    assert _with_get(fake, lambda: artwork_sync.search_fanarttv('Weezer', 'k' * 32))['folder'] == 'http://t/thumb.jpg'
+
+
+def test_a_fanart_website_image_url_is_rewritten_to_the_host_a_server_can_fetch():
+    n = artwork_sync.normalize_image_url
+    assert n('https://images.fanart.tv/fanart/a-1.jpg') == 'https://assets.fanart.tv/fanart/a-1.jpg'
+    assert n('https://IMAGES.fanart.tv/x.jpg?v=2') == 'https://assets.fanart.tv/x.jpg?v=2'
+    assert n('https://assets.fanart.tv/fanart/a-1.jpg') == 'https://assets.fanart.tv/fanart/a-1.jpg'
+    assert n('https://example.com/images.fanart.tv/x.jpg') == 'https://example.com/images.fanart.tv/x.jpg'
+    assert n('') == '' and n(None) is None
+
+
+class _Stream:
+    def __init__(self, body, status=200):
+        self.status_code, self._body, self.headers = status, body, {}
+
+    def iter_content(self, chunk_size=8192):
+        for i in range(0, len(self._body), chunk_size):
+            yield self._body[i:i + chunk_size]
+
+
+def _download(body, status=200):
+    import shutil
+    import tempfile
+    d = tempfile.mkdtemp(prefix='vidshelf-dl-')
+    dest = os.path.join(d, 'folder.jpg')
+    seen = []
+    original_get, original_safe = artwork_sync.requests.get, artwork_sync._is_safe_download_url
+    artwork_sync.requests.get = lambda url, **kw: seen.append(url) or _Stream(body, status)
+    artwork_sync._is_safe_download_url = lambda url: True
+    try:
+        ok = artwork_sync.download_image('https://images.fanart.tv/fanart/a-1.jpg', dest)
+        return ok, os.path.exists(dest), seen
+    finally:
+        artwork_sync.requests.get, artwork_sync._is_safe_download_url = original_get, original_safe
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_download_image_saves_real_images_and_fetches_the_usable_host():
+    ok, saved, seen = _download(b'\xff\xd8\xff\xe0' + b'0' * 5000)
+    assert ok and saved and seen == ['https://assets.fanart.tv/fanart/a-1.jpg']
+    assert _download(b'\x89PNG\r\n\x1a\n' + b'0' * 50)[0]
+    assert _download(b'RIFF\x00\x00\x00\x00WEBP' + b'0' * 50)[0]
+
+
+def test_download_image_refuses_to_save_something_that_is_not_an_image():
+    for body in (b'%PDF-1.4 a scanned book', b'<!DOCTYPE html><html>Just a moment...</html>', b'', b'plain text'):
+        ok, saved, _ = _download(body)
+        assert not ok and not saved, body[:12]
+
+
+def test_a_commons_hit_must_be_an_image_named_for_the_artist():
+    pick = artwork_sync.pick_commons_image
+    book = {'title': 'File:The Drama; its history, literature and influence on civilization (IA dramaitshistoryl17lond).pdf'}
+    other = {'title': 'File:Some Random Landscape.jpg'}
+    right = {'title': 'File:Under the Influence of Giants live 2007.jpg'}
+    assert pick([book, other], 'Under The Influence Of Giants') is None
+    assert pick([book, other, right], 'Under The Influence Of Giants') == right['title']
+    assert pick([{'title': 'File:Weezer.pdf'}], 'Weezer') is None             # right name, not an image
+    assert pick([{'title': 'File:A.jpg'}], 'Yes') is None and pick([], 'Weezer') is None
+
+
 # -- retrying artists that still have no artwork (v2.3.1) ---------------------------
 
 def test_an_artist_with_no_artwork_is_retried_hourly_and_one_with_artwork_never():

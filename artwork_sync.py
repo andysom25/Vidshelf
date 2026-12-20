@@ -135,14 +135,19 @@ def pick_musicbrainz_artist(candidates, artist_name):
     wanted = _name_keys(artist_name)
     if not wanted:
         return None
-    matches = []
+    exact, by_alias = [], []
     for cand in candidates or []:
-        names = [cand.get('name')] + [a.get('name') for a in cand.get('aliases', []) or []]
-        if any(wanted & _name_keys(n) for n in names if n):
-            matches.append(cand)
-    if not matches:
+        if cand.get('name') and wanted & _name_keys(cand['name']):
+            exact.append(cand)
+        elif any(wanted & _name_keys(a.get('name')) for a in cand.get('aliases', []) or [] if a.get('name')):
+            by_alias.append(cand)
+    # An entry NAMED this beats one that merely lists it as an alias, whatever MusicBrainz
+    # scored them: "Home Town Hero" (alias "Under the Influence of Giants", score 100) was
+    # chosen over the entry actually called "Under the Influence of Giants" (score 86).
+    pool = exact or by_alias
+    if not pool:
         return None
-    return max(matches, key=lambda c: c.get('score', 0))
+    return max(pool, key=lambda c: c.get('score', 0))
 
 
 # MusicBrainz allows about ONE request per second and answers a faster caller with
@@ -188,6 +193,27 @@ def _musicbrainz_get(url):
         if attempt < _MB_TRIES - 1:
             time.sleep(min(max(retry_after, 1.0), 5.0) + attempt)
     return resp
+
+
+def pick_commons_image(search_results, artist_name):
+    """The Wikimedia Commons file title to use for `artist_name`, or None.
+
+    The old fallback searched `<artist> artist portrait` as free text and took whatever came
+    first, which for an obscure name was "The Drama; its history, literature and influence on
+    civilization (IA dramaitshistoryl17lond).pdf": a scanned book. A file now counts only if
+    it is an image type AND its file name contains the artist's name.
+    """
+    wanted = _name_keys(artist_name)
+    if not wanted:
+        return None
+    for page in search_results or []:
+        title = page.get('title', '')
+        if not title or not _IMAGE_EXT_RE.search(title):
+            continue
+        folded = titles._fold(title.replace('File:', ''))
+        if any(k in folded for k in wanted if len(k) >= 4):
+            return title
+    return None
 
 
 def _musicbrainz_match(artist_name):
@@ -248,22 +274,20 @@ def search_musicbrainz(artist_name):
                         break
         except Exception:
             pass
-        # Step 3: try Wikimedia Commons via MusicBrainz
-        wm_url = f"https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch={quote(artist_name + ' artist portrait')}&format=json&srlimit=1&srnamespace=6"
+        # Step 3: try Wikimedia Commons, accepting only an image file named for the artist
+        wm_url = (f"https://commons.wikimedia.org/w/api.php?action=query&list=search"
+                  f"&srsearch={quote('intitle:' + chr(34) + artist_name + chr(34))}&format=json&srlimit=8&srnamespace=6")
         try:
             wm_resp = requests.get(wm_url, timeout=15,
                                    headers={'User-Agent': 'vidshelf/1.0 (artwork-sync)'})
             if wm_resp.status_code == 200:
-                wm_data = wm_resp.json()
-                pages = wm_data.get('query', {}).get('search', [])
-                if pages:
-                    title = pages[0].get('title', '')
-                    if title:
-                        img_url = f"https://commons.wikimedia.org/wiki/Special:FilePath/{quote(title.replace('File:', ''))}"
-                        if 'folder' not in result:
-                            result['folder'] = img_url
-                        if 'poster' not in result:
-                            result['poster'] = img_url
+                title = pick_commons_image(wm_resp.json().get('query', {}).get('search', []), artist_name)
+                if title:
+                    img_url = f"https://commons.wikimedia.org/wiki/Special:FilePath/{quote(title.replace('File:', ''))}"
+                    if 'folder' not in result:
+                        result['folder'] = img_url
+                    if 'poster' not in result:
+                        result['poster'] = img_url
         except Exception:
             pass
         return result if ('folder' in result or 'poster' in result) else None
@@ -350,6 +374,16 @@ def search_fanarttv(artist_name, api_key):
                 if banner_url:
                     result['folder'] = banner_url
                     result['poster'] = banner_url
+        # Last resort: an album cover. Some artists have nothing else on Fanart.tv (an
+        # obscure band's only image can be its label's cover art), and a cover is a far
+        # better poster than none.
+        if 'folder' not in result:
+            for album in (fa_data.get('albums') or {}).values():
+                covers = album.get('albumcover') if isinstance(album, dict) else None
+                if covers and covers[0].get('url'):
+                    result['folder'] = covers[0]['url']
+                    result['poster'] = covers[0]['url']
+                    break
         return result if ('folder' in result or 'poster' in result) else None
     except Exception as exc:
         _log.debug("Fanart.tv lookup failed for '%s': %s", artist_name, exc)
@@ -405,6 +439,12 @@ def _fanarttv_images(artist_name, api_key, mbid=None, limit_per_type=4):
                 url = entry.get('url')
                 if url:
                     urls.append(url)
+        # Album covers too, after the artist images, so an artist with nothing else on
+        # Fanart.tv still shows something in the Swap Artwork search.
+        for album in (data.get('albums') or {}).values():
+            for entry in (album.get('albumcover') or [])[:1] if isinstance(album, dict) else []:
+                if entry.get('url'):
+                    urls.append(entry['url'])
         return urls
     except Exception as exc:
         _log.debug("Fanart.tv multi-image lookup failed for '%s': %s", artist_name, exc)
@@ -544,6 +584,28 @@ def _is_safe_download_url(url):
         return False
 
 
+_IMAGE_MAGIC = (b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n', b'GIF87a', b'GIF89a')
+
+
+def _looks_like_image(head):
+    """True if `head` (the first bytes of a download) is a JPEG, PNG, GIF or WebP."""
+    return head.startswith(_IMAGE_MAGIC) or (head[:4] == b'RIFF' and head[8:12] == b'WEBP')
+
+
+def normalize_image_url(url):
+    """Rewrite an image URL to one a server can actually fetch.
+
+    Fanart.tv's website shows images from images.fanart.tv, which sits behind a bot
+    challenge and answers a server with 403. The same file is served to everyone from
+    assets.fanart.tv, which is the host its API hands out. Someone pasting a URL copied
+    from the website into Swap Artwork gets the working one.
+    """
+    parts = urlparse(url or '')
+    if parts.hostname and parts.hostname.lower() == 'images.fanart.tv':
+        return parts._replace(netloc='assets.fanart.tv').geturl()
+    return url
+
+
 def download_image(url, dest_path, timeout=30, max_redirects=5):
     """Download an image from url to dest_path. Returns True on success.
 
@@ -552,6 +614,7 @@ def download_image(url, dest_path, timeout=30, max_redirects=5):
     initial URL passed validation — gets the same _is_safe_download_url()
     check before being fetched.
     """
+    url = normalize_image_url(url)
     for _ in range(max_redirects + 1):
         if not _is_safe_download_url(url):
             _log.warning("Refusing to download image from disallowed URL: %s", url)
@@ -576,8 +639,17 @@ def download_image(url, dest_path, timeout=30, max_redirects=5):
             return False
 
         try:
+            chunks = resp.iter_content(chunk_size=8192)
+            head = next(chunks, b'')
+            # Never save something that is not an image as the artist's poster. A Commons
+            # search once returned a PDF of an unrelated book; saved as folder.jpg it
+            # would have counted as "has artwork" and stopped any further lookup.
+            if not _looks_like_image(head):
+                _log.warning("Not saving %s: it is not an image", url)
+                return False
             with open(dest_path, 'wb') as f:
-                for chunk in resp.iter_content(chunk_size=8192):
+                f.write(head)
+                for chunk in chunks:
                     f.write(chunk)
             if os.path.getsize(dest_path) == 0:
                 os.remove(dest_path)
